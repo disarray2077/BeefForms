@@ -35,7 +35,13 @@ extension TabControl
 		if (header.X < 2)
 			HeaderOffset = Math.Max(0, HeaderOffset + header.X - 2);
 		else if (header.Right > ClientSize.width - HeaderButtonsWidth)
-			HeaderOffset += header.Right - ClientSize.width + HeaderButtonsWidth;
+		{
+			let requiredOffset = HeaderOffset + header.Right - ClientSize.width + HeaderButtonsWidth;
+			int32 offset = 0;
+			for (int i = 0; i < SelectedIndex && offset < requiredOffset; i++)
+				offset = GetTabRect(i).Right + HeaderOffset - 2;
+			HeaderOffset = offset;
+		}
 	}
 
 	internal void HeaderMouseDown(MouseEventArgs args)

@@ -348,17 +348,75 @@ class TabControlReviewTests
 		Test.Assert(originalOffset > 0);
 		tabs.Size = .(500, 100);
 		let extent = tabs.GetTabRect(11).Right + tabs.HeaderOffset;
-		Test.Assert(tabs.HeaderOffset == extent - 500 + TabControl.HeaderButtonsWidth);
+		let maximumPixelOffset = extent - 500 + TabControl.HeaderButtonsWidth;
+		Test.Assert(tabs.HeaderOffset >= maximumPixelOffset && tabs.HeaderOffset < maximumPixelOffset + tabs.GetTabRect(0).Width);
 		Test.Assert(tabs.HeaderOffset < originalOffset);
 		for (let page in tabs.TabPages)
 			page.Text = "";
 		let reducedExtent = tabs.GetTabRect(11).Right + tabs.HeaderOffset;
-		Test.Assert(tabs.HeaderOffset == reducedExtent - 500 + TabControl.HeaderButtonsWidth);
+		let reducedMaximum = reducedExtent - 500 + TabControl.HeaderButtonsWidth;
+		Test.Assert(tabs.HeaderOffset >= reducedMaximum && tabs.HeaderOffset < reducedMaximum + tabs.GetTabRect(0).Width);
 		tabs.SelectedIndex = -1;
 		tabs.Size = .(800, 100);
 		Test.Assert(tabs.HeaderOffset == 0);
 		form.Close();
 		Application.Backend.Run(form);
+	}
+
+	[Test]
+	public static void SDLPartiallyVisibleHeadersRevealTheNextTabWhenSelected()
+	{
+		Application.UseBackend(.SDL2OpenGL);
+		let form = scope Form();
+		form.ClientSize = .(520, 320);
+		let tabs = new TabControl();
+		tabs.Location = .(12, 12);
+		tabs.Size = .(496, 296);
+		tabs.Font = new System.Drawing.Font("Segoe UI", 9);
+		tabs.TabPages.Add("General");
+		tabs.TabPages.Add("Options");
+		for (int i < 5)
+			tabs.TabPages.Add(scope $"Additional page {i + 1}");
+		form.Controls.Add(tabs);
+		form.Show();
+		let backend = (SDLBackend)Application.Backend;
+		SDLTestInput.Activate(backend);
+		let right = tabs.ClientSize.width - TabControl.HeaderButtonsWidth;
+		int clicks = 0;
+		while (tabs.SelectedIndex < tabs.TabCount - 1)
+		{
+			int partial = -1;
+			for (int i < tabs.TabCount)
+			{
+				let header = tabs.GetTabRect(i);
+				if (header.X < right && header.Right > right)
+					partial = i;
+			}
+			Test.Assert(partial > tabs.SelectedIndex && clicks < tabs.TabCount);
+			let header = tabs.GetTabRect(partial);
+			let previousOffset = tabs.HeaderOffset;
+			SDL.Event input = .();
+			input.type = .MouseButtonDown;
+			input.button.button = 1;
+			input.button.x = tabs.Location.x + header.X + (right - header.X) / 2;
+			input.button.y = tabs.Location.y + header.Y + header.Height / 2;
+			SDLTestInput.SetWindow(ref input, form);
+			backend.[Friend]ProcessEvent(ref input);
+			input.type = .MouseButtonUp;
+			backend.[Friend]ProcessEvent(ref input);
+			Test.Assert(tabs.SelectedIndex == partial && tabs.HeaderOffset > previousOffset);
+			Test.Assert(tabs.GetTabRect(partial).Right <= right);
+			bool aligned = false;
+			for (int i < tabs.TabCount)
+				aligned |= tabs.GetTabRect(i).X == 2;
+			Test.Assert(aligned);
+			clicks++;
+		}
+		Test.Assert(clicks >= 2);
+		tabs.SelectedIndex = 0;
+		Test.Assert(tabs.HeaderOffset == 0);
+		form.Close();
+		backend.Run(form);
 	}
 
 	private class ConstrainedControl : Control
