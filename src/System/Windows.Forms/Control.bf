@@ -22,6 +22,7 @@ internal enum ControlChange
 	ReadOnly,
 	Multiline,
 	Selection,
+	Tabs,
 	Scroll,
 	Visibility,
 	Parent,
@@ -57,6 +58,8 @@ public class Control : System.ComponentModel.Component
 
 		public void Insert(int index, Control value)
 		{
+			mOwner.ValidateChild(value);
+			value.ValidateParent(mOwner);
 			// Validate before detaching from the old parent.
 			if (Control.IsAncestorOf(value, mOwner))
 				Runtime.FatalError("A control cannot be parented to itself or its descendant");
@@ -66,6 +69,7 @@ public class Control : System.ComponentModel.Component
 			value.ReleaseDisposalOwner();
 			mItems.Insert(index, value);
 			value.SetParent(mOwner);
+			mOwner.ChildAdded(value, index);
 			value.UpdateBackend(.Parent);
 			value.UpdateAnchorDistances();
 			value.UpdateFont();
@@ -95,6 +99,7 @@ public class Control : System.ComponentModel.Component
 			mItems.RemoveAt(index);
 			value.DestroyHandle();
 			value.SetParent(null);
+			mOwner.ChildRemoved(value, index);
 			mOwner.PerformLayout();
 		}
 
@@ -106,6 +111,7 @@ public class Control : System.ComponentModel.Component
 				mItems.RemoveAt(Count - 1);
 				value.DestroyHandle();
 				value.SetParent(null);
+				mOwner.ChildRemoved(value, Count);
 			}
 			mOwner.PerformLayout();
 		}
@@ -333,12 +339,7 @@ public class Control : System.ComponentModel.Component
 		get => mLocation;
 		set
 		{
-			if (mLocation.x == value.x && mLocation.y == value.y)
-				return;
-			mLocation = value;
-			UpdateAnchorDistances();
-			UpdateBackend(.Bounds);
-			OnLocationChanged(.Empty);
+			SetBoundsCore(value, mSize, true);
 		}
 	}
 
@@ -347,14 +348,7 @@ public class Control : System.ComponentModel.Component
 		get => mSize;
 		set
 		{
-			mSpecifiedSize = value;
-			if (mSize.width == value.width && mSize.height == value.height)
-				return;
-			mSize = value;
-			UpdateClientSize();
-			UpdateAnchorDistances();
-			UpdateBackend(.Bounds);
-			OnSizeChanged(.Empty);
+			SetBoundsCore(mLocation, value, true, true);
 		}
 	}
 
@@ -650,6 +644,22 @@ public class Control : System.ComponentModel.Component
 			if (IsDisposingOrDisposed)
 				return;
 		}
+	}
+
+	protected internal virtual void ValidateChild(Control child)
+	{
+	}
+
+	protected internal virtual void ValidateParent(Control parent)
+	{
+	}
+
+	protected internal virtual void ChildAdded(Control child, int index)
+	{
+	}
+
+	protected internal virtual void ChildRemoved(Control child, int index)
+	{
 	}
 
 	internal void UpdateAnchorDistances()

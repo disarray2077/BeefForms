@@ -209,6 +209,30 @@ internal class SDLBackend : FormsBackend
 		}
 	}
 
+	public override void ForgetTabPage(TabControl tabs, TabPage page)
+	{
+		let session = GetSession(tabs);
+		if (session == null)
+			return;
+		using (UseContext(session))
+			session.ForgetTabPage(page);
+	}
+
+	public override Rectangle GetTabRectangle(TabControl tabs, int index)
+	{
+		int32 x = 2 - tabs.HeaderOffset;
+		for (int i <= index)
+		{
+			let width = tabs.GetHeaderWidth(TextService.Measure(tabs, tabs.TabPages[i].Text));
+			if (i == index)
+				return .(x, 2, width, tabs.HeaderHeight);
+			x += width;
+		}
+		return default;
+	}
+
+	public override Rectangle GetTabDisplayRectangle(TabControl tabs) => tabs.TabDisplayRectangle;
+
 	public override Size GetClientSize(Form form)
 	{
 		let session = GetSession(form);

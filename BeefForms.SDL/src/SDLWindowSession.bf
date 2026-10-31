@@ -205,6 +205,11 @@ internal class SDLWindowSession : RefCounted
 
 	public void UpdateControl(Control control, ControlChange change)
 	{
+		if (let tabs = control as TabControl)
+		{
+			if (change == .Selection || change == .Tabs || change == .Bounds || change == .Font)
+				tabs.RevealSelectedHeader();
+		}
 #if BF_PLATFORM_WASM
 		if (mExtractedEditor != null && Control.IsAncestorOf(control, mExtractedEditor) &&
 			(!mExtractedEditor.IsEffectivelyVisible || !mExtractedEditor.IsEffectivelyEnabled ||
@@ -265,6 +270,11 @@ internal class SDLWindowSession : RefCounted
 		}
 		if (change == .Scroll || change == .Bounds || change == .Visibility || change == .Enabled || change == .ZOrder)
 			UpdateHover();
+	}
+
+	internal void ForgetTabPage(TabPage page)
+	{
+		mTextRenderer?.Forget(page);
 	}
 
 	public Size GetClientSize(Form form)

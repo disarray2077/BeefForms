@@ -64,6 +64,8 @@ extension Win32Backend
 				return 0;
 			if (message == Win32.WM_COMMAND)
 				backend.HandleCommand(wParam, lParam);
+			if (message == Win32.WM_NOTIFY)
+				backend.HandleTabNotification(lParam);
 			if (control.GetHandle() != window || !control.HandleGeneration.IsCurrent(snapshot))
 				return 0;
 			if (message == Win32.WM_NCDESTROY)
@@ -158,6 +160,11 @@ extension Win32Backend
 		case Win32.WM_KEYDOWN, Win32.WM_SYSKEYDOWN, Win32.WM_KEYUP, Win32.WM_SYSKEYUP:
 			let down = message == Win32.WM_KEYDOWN || message == Win32.WM_SYSKEYDOWN;
 			let args = scope KeyEventArgs((Keys)(uint)(void*)wParam | KeyboardModifiers());
+			if (down && TabControl.ProcessTabKey(control, args))
+			{
+				mSuppressChars = true;
+				return true;
+			}
 			if (down && args.KeyCode == .Tab)
 			{
 				AdvanceFocus(control, args.Shift);

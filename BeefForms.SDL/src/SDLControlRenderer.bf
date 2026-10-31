@@ -11,6 +11,8 @@ namespace BeefForms.Backends;
 
 internal class SDLControlRenderer
 {
+	private const float ControlBorderShade = 0.68f;
+
 	public struct PaintState : this(bool Focused, bool Hovered, bool Pressed, uint64 Ticks);
 
 	private SDLCanvas mCanvas;
@@ -36,7 +38,9 @@ internal class SDLControlRenderer
 		let lineHeight = mTextService.LineHeight(control);
 		if (control is ScrollableControl || control is GroupBox)
 			mCanvas.Fill(bounds, 240f / 255, 240f / 255, 240f / 255);
-		if (let checkBox = control as CheckBox)
+		if (let tabs = control as TabControl)
+			PaintTabs(tabs, bounds, clip, state);
+		else if (let checkBox = control as CheckBox)
 		{
 			int32 side = Math.Min(13, Math.Max(0, bounds.Height));
 			let indicator = Rectangle(bounds.X, bounds.Y + (bounds.Height - side) / 2, side, side);
@@ -94,6 +98,90 @@ internal class SDLControlRenderer
 			mCanvas.Border(bounds, 100f / 255, 100f / 255, 100f / 255);
 	}
 
+	private void PaintTabs(TabControl tabs, Rectangle bounds, Rectangle clip, PaintState state)
+	{
+		const float background = 240f / 255;
+		mCanvas.Fill(bounds, background, background, background);
+		let body = tabs.TabDisplayRectangle;
+		let frame = Rectangle(bounds.X, bounds.Y + body.Y - 2, Math.Max(0, bounds.Width), Math.Max(0, bounds.Height - body.Y + 2));
+		if (frame.Width >= 2 && frame.Height >= 2)
+			mCanvas.Border(frame, ControlBorderShade, ControlBorderShade, ControlBorderShade);
+		let overflow = tabs.HeadersOverflow;
+		let headerWidth = Math.Max(0, bounds.Width - (overflow ? TabControl.HeaderButtonsWidth : 0));
+		mCanvas.Clip(clip.Intersect(.(bounds.X, bounds.Y, headerWidth, body.Y)));
+		int32 x = 2 - tabs.HeaderOffset;
+		Rectangle selectedHeader = default;
+		int32 selectedTextWidth = 0;
+		for (int i < tabs.TabCount)
+		{
+			let textWidth = mTextService.Measure(tabs, tabs.TabPages[i].Text);
+			let header = Rectangle(x, 2, tabs.GetHeaderWidth(textWidth), tabs.HeaderHeight);
+			x = header.Right;
+			if (i == tabs.SelectedIndex)
+			{
+				selectedHeader = header;
+				selectedTextWidth = textWidth;
+			}
+			else
+				PaintTabHeader(tabs, i, header, textWidth, bounds, state);
+		}
+		if (tabs.SelectedIndex >= 0 && tabs.SelectedIndex < tabs.TabCount)
+			PaintTabHeader(tabs, tabs.SelectedIndex, selectedHeader, selectedTextWidth, bounds, state);
+		mCanvas.Clip(clip);
+		if (overflow)
+		{
+			let top = bounds.Y + 2;
+			let height = tabs.HeaderHeight;
+			let left = bounds.Right - TabControl.HeaderButtonsWidth;
+			mCanvas.Fill(.(left, top, TabControl.HeaderButtonsWidth, height), background, background, background);
+			for (int32 button < 2)
+			{
+				let x = left + button * TabControl.HeaderButtonWidth;
+				mCanvas.Border(.(x, top, TabControl.HeaderButtonWidth, height), 0.7f, 0.7f, 0.7f);
+				for (int32 i < 4)
+					mCanvas.Fill(.(x + (button == 0 ? 5 + i : 10 - i), top + height / 2 - i, 1, i * 2 + 1), 0.2f, 0.2f, 0.2f);
+			}
+		}
+	}
+
+	private void PaintTabHeader(TabControl tabs, int index, Rectangle header, int32 textWidth, Rectangle bounds, PaintState state)
+	{
+		const float background = 240f / 255;
+		var header;
+		header.X += bounds.X;
+		header.Y += bounds.Y;
+		let selected = index == tabs.SelectedIndex;
+		if (selected)
+		{
+			header.X -= 2;
+			header.Y -= 2;
+			header.Width += 4;
+			header.Height += 4;
+		}
+		mCanvas.Fill(header, background, background, background);
+		let border = selected ? ControlBorderShade : 0.8f;
+		mCanvas.Border(header, border, border, border);
+		if (selected)
+			mCanvas.Fill(.(header.X + 1, header.Bottom - 2, header.Width - 2, 2), background, background, background);
+		let textY = header.Y + (header.Height - mTextService.LineHeight(tabs)) / 2;
+		mText.Draw(tabs.TabPages[index], header.X + (header.Width - textWidth) / 2, textY,
+			tabs.IsEffectivelyEnabled ? 0f : 109f / 255, tabs);
+		if (selected && state.Focused)
+		{
+			let focus = Rectangle(header.X + 4, header.Y + 4, Math.Max(0, header.Width - 8), Math.Max(0, header.Height - 8));
+			for (int32 x = focus.X; x < focus.Right; x += 2)
+			{
+				mCanvas.Fill(.(x, focus.Y, 1, 1), 0, 0, 0);
+				mCanvas.Fill(.(x, focus.Bottom - 1, 1, 1), 0, 0, 0);
+			}
+			for (int32 y = focus.Y; y < focus.Bottom; y += 2)
+			{
+				mCanvas.Fill(.(focus.X, y, 1, 1), 0, 0, 0);
+				mCanvas.Fill(.(focus.Right - 1, y, 1, 1), 0, 0, 0);
+			}
+		}
+	}
+
 	public void PaintScrollbars(Control control, Rectangle bounds, Rectangle clip)
 	{
 		int32 border = (control is Form) ? 0 : control.BorderWidth;
@@ -124,7 +212,7 @@ internal class SDLControlRenderer
 			if (state.Focused)
 				mCanvas.Border(bounds, 0, 120f / 255, 215f / 255);
 			else
-				mCanvas.Border(bounds, 0.68f, 0.68f, 0.68f);
+				mCanvas.Border(bounds, ControlBorderShade, ControlBorderShade, ControlBorderShade);
 		}
 		let clip = parentClip.Intersect(.(bounds.X + 2, bounds.Y + 2, Math.Max(0, bounds.Width - 4), Math.Max(0, bounds.Height - 4)));
 		mCanvas.Clip(clip);

@@ -128,6 +128,13 @@ extension Control
 
 	protected internal void SetLayoutBounds(Point location, Size size, bool updateAnchors = false)
 	{
+		SetBoundsCore(location, size, updateAnchors);
+	}
+
+	protected virtual void SetBoundsCore(Point location, Size size, bool updateAnchors, bool updateSpecifiedSize = false)
+	{
+		if (updateSpecifiedSize)
+			mSpecifiedSize = size;
 		let moved = location != mLocation;
 		let resized = size != mSize;
 		if (!moved && !resized)

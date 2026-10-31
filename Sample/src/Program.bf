@@ -10,6 +10,12 @@ namespace BeefForms.Sample
 	{
 		public static int Main(String[] args)
 		{
+			bool showTabs = false;
+			for (let arg in args)
+			{
+				if (arg == "--tabs")
+					showTabs = true;
+			}
 #if !BF_PLATFORM_WASM
 			let capturePath = scope String();
 			for (let arg in args)
@@ -36,7 +42,8 @@ namespace BeefForms.Sample
 #endif
 			Application.EnableVisualStyles();
 			Application.SetCompatibleTextRenderingDefault(defaultValue: false);
-			Application.Run(new DownloaderMockForm());
+			Form form = showTabs ? (Form)new TabControlForm() : new DownloaderMockForm();
+			Application.Run(form);
 			return 0;
 		}
 	}

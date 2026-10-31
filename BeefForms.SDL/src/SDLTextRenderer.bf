@@ -37,18 +37,20 @@ internal class SDLTextRenderer
 			delete texture.value;
 	}
 	
-	private TextTexture GetText(Control control)
+	private TextTexture GetText(Control control, Control appearance = null)
 	{
+		var appearance;
+		appearance ??= control;
 		TextTexture texture;
 		if (!mText.TryGetValue(control, out texture))
 		{
 			texture = new .();
 			mText.Add(control, texture);
 		}
-		let key = SDLTextService.FontKey(control);
-		let layoutWidth = mTextService.LayoutWidth(control);
-		let alignment = SDLTextService.Alignment(control);
-		let ellipsis = SDLTextService.HasEllipsis(control);
+		let key = SDLTextService.FontKey(appearance);
+		let layoutWidth = mTextService.LayoutWidth(appearance);
+		let alignment = SDLTextService.Alignment(appearance);
+		let ellipsis = SDLTextService.HasEllipsis(appearance);
 		let multiline = (control as TextBoxBase)?.Multiline == true;
 		let rasterScale = mCanvas.Metrics.RasterScale;
 		if (texture.Text == control.Text && texture.FontKey == key && texture.LayoutWidth == layoutWidth && texture.Alignment == alignment && texture.Ellipsis == ellipsis && texture.Multiline == multiline && texture.RasterScale == rasterScale)
@@ -72,8 +74,8 @@ internal class SDLTextRenderer
 		mTextService.GetDisplayText(control, displayText);
 
 		let lines = scope List<SDLTextService.TextLine>();
-		let size = mTextService.LayoutText(control, displayText, rasterScale == 1 ? null : lines);
-		let surface = RasterizeText(control, displayText, rasterScale, size, lines);
+		let size = mTextService.LayoutText(appearance, displayText, rasterScale == 1 ? null : lines);
+		let surface = RasterizeText(appearance, displayText, rasterScale, size, lines);
 		if (surface == null)
 			Runtime.FatalError(scope $"Could not render UI text: {StringView(SDL.GetError())}");
 		defer SDL.FreeSurface(surface);
@@ -130,9 +132,9 @@ internal class SDLTextRenderer
 		return surface;
 	}
 
-	public void Draw(Control control, int x, int y, float shade)
+	public void Draw(Control control, int x, int y, float shade, Control appearance = null)
 	{
-		let texture = GetText(control);
+		let texture = GetText(control, appearance ?? control);
 		if (texture.Image == null)
 			return;
 		mCanvas.Image(.((.)x, (.)y, texture.Width, texture.Height), texture.Image, shade);

@@ -45,6 +45,30 @@ internal abstract class FormsBackend
 	public abstract int32 GetTextBoxHeight(TextBoxBase editor);
 	public abstract int32 GetFontHeight(Control control);
 
+	public virtual Rectangle GetTabDisplayRectangle(TabControl tabs)
+	{
+		let height = GetFontHeight(tabs) + tabs.Padding.y * 2 + 4;
+		return .(4, height, Math.Max(0, tabs.ClientSize.width - 8), Math.Max(0, tabs.ClientSize.height - height - 4));
+	}
+
+	public virtual Rectangle GetTabRectangle(TabControl tabs, int index)
+	{
+		int32 x = 2;
+		for (int i <= index)
+		{
+			let page = tabs.TabPages[i];
+			let width = Math.Max(24, MeasureText(page).width + tabs.Padding.x * 2 + 8);
+			if (i == index)
+				return .(x, 2, width, GetFontHeight(tabs) + tabs.Padding.y * 2 + 2);
+			x += width;
+		}
+		return default;
+	}
+
+	public virtual void ForgetTabPage(TabControl tabs, TabPage page)
+	{
+	}
+
 	/// Client area available before scrollbars are applied.
 	public virtual Size GetScrollClientSize(Control control) => control.ClientSize;
 	/// Vertical scrollbar width and horizontal scrollbar height.

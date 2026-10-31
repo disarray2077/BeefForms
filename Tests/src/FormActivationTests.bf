@@ -12,6 +12,15 @@ class FormActivationTests
 {
 	private static void AssertActive(Form form)
 	{
+#if BF_PLATFORM_WINDOWS
+		var window = form.Handle;
+#if BF_DEPENDS_BEEFFORMS_SDL
+		if (Application.Backend is SDLBackend)
+			window = SDLBackend.GetNativeWindow(form);
+#endif
+		// Activation is thread-local; Windows may keep another process in the foreground.
+		Test.Assert(Win32.GetActiveWindow() == window);
+#else
 #if BF_DEPENDS_BEEFFORMS_SDL
 		if (Application.Backend is SDLBackend)
 		{
@@ -25,10 +34,19 @@ class FormActivationTests
 			return;
 		}
 #endif
-#if BF_PLATFORM_WINDOWS
-		Test.Assert(Win32.GetActiveWindow() == form.Handle);
 #endif
 	}
+
+#if BF_DEPENDS_BEEFFORMS_SDL
+	private static void NotifySDLFocus(Form form, bool focused)
+	{
+		SDL2.SDL.Event input = .();
+		input.type = .WindowEvent;
+		input.window.windowEvent = focused ? .FocusGained : .Focus_lost;
+		SDLTestInput.SetWindow(ref input, form);
+		((SDLBackend)Application.Backend).[Friend]ProcessEvent(ref input);
+	}
+#endif
 
 	private static void VerifyInactiveForms(ApplicationBackend backend)
 	{
@@ -87,6 +105,14 @@ class FormActivationTests
 		child.Activate();
 		Application.DoEvents();
 		AssertActive(child);
+#if BF_DEPENDS_BEEFFORMS_SDL
+		if (Application.Backend is SDLBackend)
+		{
+			NotifySDLFocus(child, false);
+			Test.Assert(!button.Focused);
+			NotifySDLFocus(child, true);
+		}
+#endif
 		Test.Assert(button.Focused);
 		Test.Assert(owner.Handle == ownerHandle && child.Handle == childHandle);
 		Test.Assert(owner.Visible && child.Visible && child.Owner == owner && child.Parent == null);

@@ -148,6 +148,35 @@ static class Win32
 	public static extern BOOL PeekMessage(out MSG message, void* window, uint minimum, uint maximum, uint flags);
 
 	public const uint WM_COMMAND = 0x0111;
+	public const uint WM_NOTIFY = 0x004E;
+	public const uint TCM_FIRST = 0x1300;
+	public const uint TCM_SETCURSEL = TCM_FIRST + 12;
+	public const uint TCM_GETCURSEL = TCM_FIRST + 11;
+	public const uint TCM_DELETEALLITEMS = TCM_FIRST + 9;
+	public const uint TCM_INSERTITEMW = TCM_FIRST + 62;
+	public const uint TCM_ADJUSTRECT = TCM_FIRST + 40;
+	public const uint TCM_GETITEMRECT = TCM_FIRST + 10;
+	public const uint TCM_SETPADDING = TCM_FIRST + 43;
+	public const int32 TCN_SELCHANGE = -551;
+	public const uint ICC_TAB_CLASSES = 0x00000008;
+
+	[CRepr]
+	public struct TCITEM
+	{
+		public uint32 mask, state, stateMask;
+		public char16* text;
+		public int32 textLength, image;
+		public int data;
+	}
+
+	[CRepr]
+	public struct NMHDR
+	{
+		public void* window;
+		public uint id;
+		public int32 code;
+	}
+
 	public const uint WM_NCCREATE = 0x0081;
 	public const uint WM_CREATE = 0x0001;
 	public const uint WM_DRAWITEM = 0x002B;
@@ -522,6 +551,7 @@ static class Win32
 	// UTF-16 class names
 	public static char16[?] FORM_CLASS = "BeefWinForm".ToConstNativeW();
 	public static char16[?] PROGRESS_CLASS = "msctls_progress32".ToConstNativeW();
+	public static char16[?] TAB_CLASS = "SysTabControl32".ToConstNativeW();
 	public static char16[?] USERCONTROL_CLASS = "BeefFormsUserControl".ToConstNativeW();
 	public static char16[?] BUTTON_CLASS = "BUTTON".ToConstNativeW();
 	public static char16[?] STATIC_CLASS = "STATIC".ToConstNativeW();

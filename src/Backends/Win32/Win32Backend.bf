@@ -44,7 +44,7 @@ internal class Win32Backend : FormsBackend
 	{
 		if (control is Form)
 			return (char16*)&Win32.FORM_CLASS;
-		if (control is UserControl)
+		if (control is UserControl || control is TabPage)
 			return (char16*)&Win32.USERCONTROL_CLASS;
 		if (control is ButtonBase || control is GroupBox)
 			return (char16*)&Win32.BUTTON_CLASS;
@@ -52,6 +52,8 @@ internal class Win32Backend : FormsBackend
 			return (char16*)&Win32.EDIT_CLASS;
 		if (control is ProgressBar)
 			return (char16*)&Win32.PROGRESS_CLASS;
+		if (control is TabControl)
+			return (char16*)&Win32.TAB_CLASS;
 		return (char16*)&Win32.STATIC_CLASS;
 	}
 
@@ -130,6 +132,11 @@ internal class Win32Backend : FormsBackend
 
 	public override void CreateControl(Control control)
 	{
+		if (control is TabControl)
+		{
+			Win32.INITCOMMONCONTROLSEX tabs = .(sizeof(Win32.INITCOMMONCONTROLSEX), Win32.ICC_TAB_CLASSES);
+			Win32.InitCommonControlsEx(tabs);
+		}
 		if (!mRegistered)
 		{
 			Win32.WNDCLASSEX definition = .(
@@ -219,6 +226,16 @@ internal class Win32Backend : FormsBackend
 
 	public override void UpdateControl(Control control, ControlChange change)
 	{
+		if (let tabs = control as TabControl)
+		{
+			if (tabs.GetHandle() != null)
+			{
+				if (change == .Tabs || change == .All)
+					UpdateTabs(tabs);
+				if (change == .Selection)
+					Win32.SendMessage(tabs.GetHandle(), Win32.TCM_SETCURSEL, (uint*)(void*)tabs.SelectedIndex, null);
+			}
+		}
 		if (change == .Multiline)
 		{
 			RecreateEditor((TextBoxBase)control);
@@ -404,6 +421,8 @@ internal class Win32Backend : FormsBackend
 			backend.mPaintBitmapCache.Invalidate();
 		case Win32.WM_COMMAND:
 			backend.HandleCommand(wParam, lParam);
+		case Win32.WM_NOTIFY:
+			backend.HandleTabNotification(lParam);
 		case Win32.WM_SHOWWINDOW:
 			let snapshot = form.HandleGeneration;
 			let result = Win32.DefWindowProc(window, message, wParam, lParam);

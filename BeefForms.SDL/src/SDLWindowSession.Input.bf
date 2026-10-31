@@ -262,6 +262,10 @@ extension SDLWindowSession
 				break;
 			if (args.Button == .Left && !args.Handled)
 			{
+				if (let tabs = target as TabControl)
+					tabs.HeaderMouseDown(args);
+				if (!IsCurrentControl(target, snapshot, handleSnapshot))
+					break;
 				mPressed = target;
 				RequestRedraw();
 				if (target != mForm && target.CanSelect)
@@ -353,13 +357,18 @@ extension SDLWindowSession
 			let handleSnapshot = target.HandleGeneration;
 			if (!target.IsEffectivelyEnabled || !target.IsEffectivelyVisible)
 				break;
+			let args = scope KeyEventArgs(TranslateKey(input.key));
+			if (TabControl.ProcessTabKey(target, args))
+			{
+				mSuppressTextInput = true;
+				break;
+			}
 			if (input.key.keysym.sym == .TAB)
 			{
 				AdvanceFocus((input.key.keysym.mod & .SHIFT) != 0);
 				mSuppressTextInput = true;
 				break;
 			}
-			let args = scope KeyEventArgs(TranslateKey(input.key));
 			target.DispatchInput(.KeyDown, args);
 			if (!IsCurrentControl(target, snapshot, handleSnapshot))
 				break;

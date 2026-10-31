@@ -150,7 +150,7 @@ def expand_add_range(body: str) -> str:
     tokens = tokenize(body)
     changes = []
     for index, token in enumerate(tokens):
-        if token.text != 'AddRange' or [t.text for t in tokens[max(0, index - 2):index]] != ['Controls', '.']:
+        if token.text != 'AddRange' or [t.text for t in tokens[max(0, index - 2):index]] not in (['Controls', '.'], ['TabPages', '.']):
             continue
         start = index - 2
         while start >= 2 and tokens[start - 1].text == '.' and re.fullmatch(r'@?\w+', tokens[start - 2].text):
@@ -163,7 +163,7 @@ def expand_add_range(body: str) -> str:
         if brace is None or matching(tokens, brace) != close - 1 or tokens[close + 1].text != ';':
             raise ConversionError("Controls.AddRange requires an inline control array")
         array_type = ''.join(t.text for t in tokens[opening + 1:brace])
-        if array_type not in ('newSystem.Windows.Forms.Control[]', 'newControl[]', 'new[]'):
+        if array_type not in ('newSystem.Windows.Forms.Control[]', 'newControl[]', 'newSystem.Windows.Forms.TabPage[]', 'newTabPage[]', 'new[]'):
             raise ConversionError("Controls.AddRange requires an inline control array")
         entries = ''.join(t.text for t in tokens[brace + 1:close - 1]).split(',')
         entries = [entry for entry in entries if entry]

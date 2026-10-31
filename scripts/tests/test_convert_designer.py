@@ -75,6 +75,12 @@ class DesignerConversionTests(unittest.TestCase):
         self.assertIn(r'"C:\\new\\folder \"quoted\""', output)
         self.assertIn(r'"\u{00e9}\u{41}\u{0001F600}"', output)
 
+    def test_tab_pages_add_range_preserves_order(self):
+        output = convert(designer('this.tabs.TabPages.AddRange(new System.Windows.Forms.TabPage[] { this.first, this.second });')).code
+        self.assertIn('this.tabs.TabPages.Add(this.first);', output)
+        self.assertIn('this.tabs.TabPages.Add(this.second);', output)
+        self.assertLess(output.index('Add(this.first)'), output.index('Add(this.second)'))
+
     def test_resource_code_is_reported_and_retained(self):
         result = convert(designer('var resources = new System.ComponentModel.ComponentResourceManager(typeof(Demo)); this.Icon = (System.Drawing.Icon)resources.GetObject("$this.Icon");'))
         self.assertTrue(any('Resource loading' in warning for warning in result.warnings))
