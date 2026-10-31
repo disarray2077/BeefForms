@@ -12,6 +12,181 @@ namespace BeefForms.Tests;
 
 class TabControlReviewTests
 {
+	private class CollectionCheckedPage : TabPage
+	{
+		public int CreationChecks;
+		protected internal override void CreateHandle()
+		{
+			let tabs = (TabControl)Parent;
+			Test.Assert(tabs.Controls.Contains(this) && tabs.TabPages.Contains(this));
+			Test.Assert(tabs.Controls.Count == tabs.TabCount);
+			CreationChecks++;
+			base.CreateHandle();
+		}
+	}
+
+	private static void VerifyCollectionBookkeepingBeforeCreation(ApplicationBackend backend)
+	{
+		Application.UseBackend(backend);
+		let form = scope Form();
+		form.ClientSize = .(400, 300);
+		let tabs = new TabControl();
+		form.Controls.Add(tabs);
+		form.Show();
+		let first = new CollectionCheckedPage();
+		tabs.Controls.Add(first);
+		Test.Assert(first.CreationChecks > 0 && tabs.SelectedTab == first);
+		let inserted = new CollectionCheckedPage();
+		tabs.Controls.Insert(0, inserted);
+		Test.Assert(tabs.SelectedTab == first && tabs.TabPages[0] == inserted);
+		tabs.SelectedIndex = 0;
+		Test.Assert(inserted.CreationChecks > 0);
+		tabs.Controls.RemoveAt(0);
+		Test.Assert(inserted.Parent == null && tabs.SelectedTab == first && tabs.TabCount == 1);
+		delete inserted;
+		tabs.Controls.Clear();
+		Test.Assert(first.Parent == null && tabs.TabCount == 0 && tabs.SelectedIndex == -1);
+		delete first;
+		form.Close();
+		Application.Backend.Run(form);
+	}
+
+	[Test]
+	public static void SDLCollectionBookkeepingPrecedesPageHandleCreation()
+	{
+		VerifyCollectionBookkeepingBeforeCreation(.SDL2OpenGL);
+	}
+
+#if BF_PLATFORM_WINDOWS
+	[Test]
+	public static void NativeCollectionBookkeepingPrecedesPageHandleCreation()
+	{
+		VerifyCollectionBookkeepingBeforeCreation(.Win32);
+	}
+#endif
+
+	private class ParentAssignmentControl : Control
+	{
+		public Control PreviousParent;
+		public bool WasPresentBeforeAssignment;
+		public bool WasConsistentAfterAssignment;
+		public int Detachments;
+		protected internal override void AssignParent(Control parent)
+		{
+			if (parent != null)
+			{
+				PreviousParent = Parent;
+				WasPresentBeforeAssignment = Parent == null && parent.Controls.Contains(this);
+			}
+			else
+				Detachments++;
+			base.AssignParent(parent);
+			if (parent != null)
+				WasConsistentAfterAssignment = Parent == parent && parent.Controls.Contains(this);
+		}
+	}
+
+	[Test]
+	public static void ParentAssignmentRunsAfterDetachmentAndCollectionInsertion()
+	{
+		let previous = scope Control();
+		let destination = scope Control();
+		let child = new ParentAssignmentControl();
+		previous.Controls.Add(child);
+		Test.Assert(child.PreviousParent == null && child.WasConsistentAfterAssignment);
+		destination.Controls.Insert(0, child);
+		Test.Assert(child.PreviousParent == null && child.WasPresentBeforeAssignment);
+		Test.Assert(child.WasConsistentAfterAssignment);
+		Test.Assert(previous.Controls.Count == 0 && destination.Controls[0] == child);
+		Test.Assert(child.Parent == destination && child.Detachments == 1);
+		destination.Controls.Remove(child);
+		Test.Assert(child.Parent == null && child.Detachments == 2);
+		delete child;
+	}
+
+	[Test(ShouldFail = true)]
+	public static void NegativeInsertionIndexIsRejectedBeforeTheSameParentShortcut()
+	{
+		let parent = scope Control();
+		let child = new Control();
+		parent.Controls.Add(child);
+		parent.Controls.Insert(-1, child);
+	}
+
+	[Test(ShouldFail = true)]
+	public static void PastEndInsertionIndexIsRejectedBeforeTheSameParentShortcut()
+	{
+		let parent = scope Control();
+		let child = new Control();
+		parent.Controls.Add(child);
+		parent.Controls.Insert(parent.Controls.Count + 1, child);
+	}
+
+	[Test]
+	public static void ReparentingAtTheEndCommitsCollectionMembershipBeforeAssignmentReturns()
+	{
+		let previous = scope Control();
+		let destination = scope Control();
+		let sibling = new Control();
+		destination.Controls.Add(sibling);
+		let child = new ParentAssignmentControl();
+		previous.Controls.Add(child);
+		destination.Controls.Insert(destination.Controls.Count, child);
+		Test.Assert(child.WasPresentBeforeAssignment && child.WasConsistentAfterAssignment);
+		Test.Assert(destination.Controls.Count == 2 && destination.Controls[0] == sibling && destination.Controls[1] == child);
+		Test.Assert(previous.Controls.Count == 0);
+	}
+
+	[Test]
+	public static void SpecializedTabCollectionHandlesAddInsertAndReparenting()
+	{
+		let previous = scope TabControl();
+		let destination = scope TabControl();
+		Test.Assert(previous.Controls is TabControl.TabControlCollection);
+		let first = new TabPage("First");
+		let second = new TabPage("Second");
+		previous.Controls.Add(first);
+		destination.TabPages.Add(second);
+		destination.Controls.Insert(0, first);
+		Test.Assert(previous.TabCount == 0 && previous.Controls.Count == 0);
+		Test.Assert(destination.TabPages[0] == first && destination.TabPages[1] == second);
+		Test.Assert(first.Parent == destination);
+		destination.TabPages.Clear();
+		Test.Assert(first.Parent == null && second.Parent == null);
+		delete first;
+		delete second;
+	}
+
+	[Test(ShouldFail = true)]
+	public static void TabCollectionRejectsOrdinaryControlThroughAdd()
+	{
+		let previous = scope Control();
+		let tabs = scope TabControl();
+		let child = new Control();
+		previous.Controls.Add(child);
+		tabs.Controls.Add(child);
+	}
+
+	[Test(ShouldFail = true)]
+	public static void TabCollectionRejectsOrdinaryControlThroughInsert()
+	{
+		let previous = scope Control();
+		let tabs = scope TabControl();
+		let child = new Control();
+		previous.Controls.Add(child);
+		tabs.Controls.Insert(0, child);
+	}
+
+	[Test(ShouldFail = true)]
+	public static void TabPageRejectsReparentingToOrdinaryControl()
+	{
+		let tabs = scope TabControl();
+		let destination = scope Control();
+		let page = new TabPage();
+		tabs.TabPages.Add(page);
+		destination.Controls.Add(page);
+	}
+
 	private static void VerifyPageLayoutMutation(ApplicationBackend backend)
 	{
 		Application.UseBackend(backend);

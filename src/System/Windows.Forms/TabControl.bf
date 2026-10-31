@@ -47,6 +47,41 @@ public delegate void TabControlCancelEventHandler(Object sender, TabControlCance
 
 public class TabControl : Control
 {
+	public class TabControlCollection : Control.ControlCollection
+	{
+		private TabControl mOwner;
+
+		public this(TabControl owner) : base(owner)
+		{
+			mOwner = owner;
+		}
+
+		public override void Insert(int index, Control value)
+		{
+			if (!(value is TabPage))
+				Runtime.FatalError("TabControl accepts only TabPage children");
+			if (!InsertCore(index, value))
+				return;
+			mOwner.AddPage((TabPage)value, index);
+			CompleteInsert(value);
+		}
+
+		public override void RemoveAt(int index)
+		{
+			if (this[index].Parent != mOwner)
+				return;
+			mOwner.RemovePage((TabPage)RemoveCore(index));
+			mOwner.PerformLayout();
+		}
+
+		public override void Clear()
+		{
+			while (Count > 0)
+				mOwner.RemovePage((TabPage)RemoveCore(Count - 1));
+			mOwner.PerformLayout();
+		}
+	}
+
 	public class TabPageCollection : IEnumerable<TabPage>
 	{
 		private TabControl mOwner;
@@ -272,31 +307,28 @@ public class TabControl : Control
 		return Application.Backend.GetTabRectangle(this, index);
 	}
 
-	protected internal override void ValidateChild(Control child)
-	{
-		if (!(child is TabPage))
-			Runtime.FatalError("TabControl accepts only TabPage children");
-	}
+	protected override Control.ControlCollection CreateControlsInstance()
+		=> new TabControlCollection(this);
 
-	protected internal override void ChildAdded(Control child, int index)
+	private void AddPage(TabPage page, int index)
 	{
 		mSelectionGeneration.Advance();
 		if (IsHandleCreated && index <= mSelectedIndex)
 			mSelectedIndex++;
-		mPages.Insert(Math.Min(index, TabCount), (TabPage)child);
+		mPages.Insert(Math.Min(index, TabCount), page);
 		if (IsHandleCreated && mSelectedIndex < 0)
 			mSelectedIndex = 0;
-		child.Visible = false;
+		page.Visible = false;
 		RefreshTabs();
 	}
 
-	protected internal override void ChildRemoved(Control child, int index)
+	private void RemovePage(TabPage page)
 	{
-		Application.Backend.ForgetTabPage(this, (TabPage)child);
+		Application.Backend.ForgetTabPage(this, page);
 		mSelectionGeneration.Advance();
-		let removed = mPages.IndexOf((TabPage)child);
+		let removed = mPages.IndexOf(page);
 		let selected = removed == mSelectedIndex;
-		mPages.Remove((TabPage)child);
+		mPages.Remove(page);
 		if (selected)
 			mSelectedIndex = -1;
 		else if (removed < mSelectedIndex)

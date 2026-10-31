@@ -16,7 +16,7 @@ extension Control
 	private bool mRecreatingHandle;
 	private bool IsRecreatingHandle => mRecreatingHandle || Parent?.IsRecreatingHandle == true;
 
-	private void SetParent(Control parent)
+	protected internal virtual void AssignParent(Control parent)
 	{
 		using (Application.DispatcherCore.SyncRoot.Enter())
 			mParent = parent;

@@ -32,10 +32,11 @@ public class TabPage : Panel
 		base.SetBoundsCore(location, size, updateAnchors, updateSpecifiedSize);
 	}
 
-	protected internal override void ValidateParent(Control parent)
+	protected internal override void AssignParent(Control parent)
 	{
-		if (!(parent is TabControl))
+		if (parent != null && !(parent is TabControl))
 			Runtime.FatalError("TabPage requires a TabControl parent");
+		base.AssignParent(parent);
 	}
 
 	public override StringView Text

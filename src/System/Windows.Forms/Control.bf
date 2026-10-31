@@ -51,25 +51,36 @@ public class Control : System.ComponentModel.Component
 			=> mItems.Contains(value);
 
 		/// Takes ownership until the child is removed or independently disposed.
-		public void Add(Control value)
+		public virtual void Add(Control value)
 		{
 			Insert(Count, value);
 		}
 
-		public void Insert(int index, Control value)
+		public virtual void Insert(int index, Control value)
 		{
-			mOwner.ValidateChild(value);
-			value.ValidateParent(mOwner);
-			// Validate before detaching from the old parent.
+			if (InsertCore(index, value))
+				CompleteInsert(value);
+		}
+
+		protected bool InsertCore(int index, Control value)
+		{
+			if (index < 0 || index > Count)
+				Runtime.FatalError("Control insertion index is outside the collection");
 			if (Control.IsAncestorOf(value, mOwner))
 				Runtime.FatalError("A control cannot be parented to itself or its descendant");
 			if (value.Parent == mOwner)
-				return;
+				return false;
 			value.Parent?.Controls.Remove(value);
 			value.ReleaseDisposalOwner();
+			if (index < 0 || index > Count)
+				Runtime.FatalError("Control insertion index is outside the collection");
 			mItems.Insert(index, value);
-			value.SetParent(mOwner);
-			mOwner.ChildAdded(value, index);
+			value.AssignParent(mOwner);
+			return true;
+		}
+
+		protected void CompleteInsert(Control value)
+		{
 			value.UpdateBackend(.Parent);
 			value.UpdateAnchorDistances();
 			value.UpdateFont();
@@ -91,28 +102,27 @@ public class Control : System.ComponentModel.Component
 			return true;
 		}
 
-		public void RemoveAt(int index)
+		public virtual void RemoveAt(int index)
 		{
-			let value = mItems[index];
-			if (value.Parent != mOwner)
+			if (mItems[index].Parent != mOwner)
 				return;
-			mItems.RemoveAt(index);
-			value.DestroyHandle();
-			value.SetParent(null);
-			mOwner.ChildRemoved(value, index);
+			RemoveCore(index);
 			mOwner.PerformLayout();
 		}
 
-		public void Clear()
+		protected Control RemoveCore(int index)
+		{
+			let value = mItems[index];
+			mItems.RemoveAt(index);
+			value.DestroyHandle();
+			value.AssignParent(null);
+			return value;
+		}
+
+		public virtual void Clear()
 		{
 			while (Count > 0)
-			{
-				let value = mItems.Back;
-				mItems.RemoveAt(Count - 1);
-				value.DestroyHandle();
-				value.SetParent(null);
-				mOwner.ChildRemoved(value, Count);
-			}
+				RemoveCore(Count - 1);
 			mOwner.PerformLayout();
 		}
 
@@ -134,7 +144,7 @@ public class Control : System.ComponentModel.Component
 		internal Control TakeLastForDeletion()
 		{
 			let child = mItems.PopBack();
-			child.SetParent(null);
+			child.AssignParent(null);
 			return child;
 		}
 
@@ -417,8 +427,11 @@ public class Control : System.ComponentModel.Component
 
 	public this()
 	{
-		Controls = new .(this);
+		Controls = CreateControlsInstance();
 	}
+
+	protected virtual ControlCollection CreateControlsInstance()
+		=> new .(this);
 
 	public ~this()
 	{
@@ -499,7 +512,7 @@ public class Control : System.ComponentModel.Component
 				if (child.Parent != this)
 					continue;
 				// Match WinForms: clear Parent before notifying, clear Controls after the cascade.
-				child.SetParent(null);
+				child.AssignParent(null);
 				if (mDisposedChildren == null)
 					mDisposedChildren = new .();
 				mDisposedChildren.Add(child);
@@ -644,22 +657,6 @@ public class Control : System.ComponentModel.Component
 			if (IsDisposingOrDisposed)
 				return;
 		}
-	}
-
-	protected internal virtual void ValidateChild(Control child)
-	{
-	}
-
-	protected internal virtual void ValidateParent(Control parent)
-	{
-	}
-
-	protected internal virtual void ChildAdded(Control child, int index)
-	{
-	}
-
-	protected internal virtual void ChildRemoved(Control child, int index)
-	{
 	}
 
 	internal void UpdateAnchorDistances()
