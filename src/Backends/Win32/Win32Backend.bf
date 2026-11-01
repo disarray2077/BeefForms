@@ -30,14 +30,13 @@ internal class Win32Backend : FormsBackend
 			Win32.DestroyIcon(mWindowIcon);
 		if (mSmallWindowIcon != null)
 			Win32.DestroyIcon(mSmallWindowIcon);
-		if (mGdiPlusToken != 0)
-			Win32.GdiplusShutdown(mGdiPlusToken);
 	}
 
 	public override void EnableVisualStyles()
 	{
 		Win32.INITCOMMONCONTROLSEX controls = .(sizeof(Win32.INITCOMMONCONTROLSEX), Win32.ICC_PROGRESS_CLASS);
-		Win32.InitCommonControlsEx(controls);
+		if (!Win32.InitCommonControlsEx(controls))
+			Runtime.FatalError("Failed to initialize common controls");
 	}
 
 	private static char16* GetWindowClass(Control control)

@@ -24,7 +24,6 @@ extension Win32Backend
 	}
 
 	private append Dictionary<String, NativeFont> mFonts = .() ~ DeleteDictionaryKeysAndValues!(_);
-	private uint mGdiPlusToken;
 
 	private NativeFont GetNativeFont(Control control)
 	{
@@ -42,27 +41,17 @@ extension Win32Backend
 			style.HasFlag(.Italic) ? 1 : 0, style.HasFlag(.Underline) ? 1 : 0, style.HasFlag(.Strikeout) ? 1 : 0,
 			1, 0, 0, 5, 0, family.ToScopedNativeWChar!());
 
-		if (mGdiPlusToken == 0)
-		{
-			Win32.GdiplusStartupInput startup = .();
-			startup.Version = 1;
-			Win32.GdiplusStartup(out mGdiPlusToken, ref startup, null);
-		}
-
 		let context = Win32.GetDC(control.GetHandle());
 		defer Win32.ReleaseDC(control.GetHandle(), context);
 
 		let previous = Win32.SelectObject(context, handle);
 		defer Win32.SelectObject(context, previous);
 
-		void* measuredFont = null;
-		Win32.GdipCreateFontFromDC(context, out measuredFont);
-		defer Win32.GdipDeleteFont(measuredFont);
+		Win32.TEXTMETRICW metrics = .();
+		Win32.GetTextMetricsW(context, out metrics);
 
-		float height = 0;
-		Win32.GdipGetFontHeightGivenDPI(measuredFont, dpi, out height);
-
-		let result = new NativeFont(handle, (int32)Math.Ceiling(height));
+		let height = Math.Ceiling(metrics.tmHeight + metrics.tmExternalLeading);
+		let result = new NativeFont(handle, (int32)height);
 		mFonts.Add(new String(key), result);
 		return result;
 	}

@@ -87,27 +87,41 @@ static class Win32
 	public const int32 COLOR_BTNTEXT = 18;
 	public const uint32 TME_LEAVE = 0x00000002;
 
-	[CRepr]
-	public struct GdiplusStartupInput
-	{
-		public uint32 Version;
-		public void* DebugCallback;
-		public BOOL SuppressBackgroundThread, SuppressExternalCodecs;
-	}
-
-	[Import("gdiplus.dll"), CLink]
-	public static extern int32 GdiplusStartup(out uint token, ref GdiplusStartupInput input, void* output);
-	[Import("gdiplus.dll"), CLink]
-	public static extern void GdiplusShutdown(uint token);
-	[Import("gdiplus.dll"), CLink]
-	public static extern int32 GdipCreateFontFromDC(void* context, out void* font);
-	[Import("gdiplus.dll"), CLink]
-	public static extern int32 GdipGetFontHeightGivenDPI(void* font, float dpi, out float height);
-	[Import("gdiplus.dll"), CLink]
-	public static extern int32 GdipDeleteFont(void* font);
 	[Import("gdi32.dll"), LinkName("CreateFontW")]
 	public static extern void* CreateFont(int32 height, int32 width, int32 escapement, int32 orientation, int32 weight,
 		uint32 italic, uint32 underline, uint32 strikeout, uint32 charset, uint32 outputPrecision, uint32 clipPrecision, uint32 quality, uint32 pitch, char16* family);
+
+	[CRepr]
+	public struct TEXTMETRICW
+	{
+		public int32 tmHeight;
+		public int32 tmAscent;
+		public int32 tmDescent;
+		public int32 tmInternalLeading;
+		public int32 tmExternalLeading;
+		public int32 tmAveCharWidth;
+		public int32 tmMaxCharWidth;
+		public int32 tmWeight;
+		public int32 tmOverhang;
+		public int32 tmDigitizedAspectX;
+		public int32 tmDigitizedAspectY;
+
+		public char16 tmFirstChar;
+		public char16 tmLastChar;
+		public char16 tmDefaultChar;
+		public char16 tmBreakChar;
+
+		public uint8 tmItalic;
+		public uint8 tmUnderlined;
+		public uint8 tmStruckOut;
+		public uint8 tmPitchAndFamily;
+		public uint8 tmCharSet;
+	}
+
+	[Import("gdi32.dll"), CLink]
+	public static extern BOOL GetTextMetricsW(
+	    void* context,
+	    out TEXTMETRICW metrics);
 
 	public const int32 SM_CXICON = 11, SM_CYICON = 12, SM_CXSMICON = 49, SM_CYSMICON = 50;
 	public const uint WM_SETICON = 0x0080;
