@@ -109,6 +109,7 @@ internal class SDLControlRenderer
 		let overflow = tabs.HeadersOverflow;
 		let headerWidth = Math.Max(0, bounds.Width - (overflow ? TabControl.HeaderButtonsWidth : 0));
 		mCanvas.Clip(clip.Intersect(.(bounds.X, bounds.Y, headerWidth, body.Y)));
+
 		int32 x = 2 - tabs.HeaderOffset;
 		Rectangle selectedHeader = default;
 		int32 selectedTextWidth = 0;
@@ -128,6 +129,7 @@ internal class SDLControlRenderer
 		if (tabs.SelectedIndex >= 0 && tabs.SelectedIndex < tabs.TabCount)
 			PaintTabHeader(tabs, tabs.SelectedIndex, selectedHeader, selectedTextWidth, bounds, state);
 		mCanvas.Clip(clip);
+
 		if (overflow)
 		{
 			let top = bounds.Y + 2;
@@ -136,10 +138,10 @@ internal class SDLControlRenderer
 			mCanvas.Fill(.(left, top, TabControl.HeaderButtonsWidth, height), background, background, background);
 			for (int32 button < 2)
 			{
-				let x = left + button * TabControl.HeaderButtonWidth;
-				mCanvas.Border(.(x, top, TabControl.HeaderButtonWidth, height), 0.7f, 0.7f, 0.7f);
+				let buttonX = left + button * TabControl.HeaderButtonWidth;
+				mCanvas.Border(.(buttonX, top, TabControl.HeaderButtonWidth, height), 0.7f, 0.7f, 0.7f);
 				for (int32 i < 4)
-					mCanvas.Fill(.(x + (button == 0 ? 5 + i : 10 - i), top + height / 2 - i, 1, i * 2 + 1), 0.2f, 0.2f, 0.2f);
+					mCanvas.Fill(.(buttonX + (button == 0 ? 5 + i : 10 - i), top + height / 2 - i, 1, i * 2 + 1), 0.2f, 0.2f, 0.2f);
 			}
 		}
 	}
