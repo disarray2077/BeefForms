@@ -317,7 +317,7 @@ static class Win32
 	public const int32 PLANES = 14;
 
 	// Common Control Init flags
-	public const uint ICC_PROGRESS_CLASS = 0x00000001;
+	public const uint ICC_PROGRESS_CLASS = 0x00000020;
 
 	// ShowWindow Commands
 	public const int SW_SHOW = 5;
