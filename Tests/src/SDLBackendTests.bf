@@ -101,6 +101,68 @@ class SDLBackendTests
 		SDLTestInput.PushEvent(ref input);
 	}
 
+	[Test]
+	public static void SDLDoubleClickDoesNotCaptureDisabledEditor()
+	{
+		Application.UseBackend(.SDL2OpenGL);
+		let form = scope Form();
+		form.ClientSize = .(240, 160);
+		let editor = new TextBox();
+		editor.Size = .(160, 30);
+		editor.Text = "seed";
+		form.Controls.Add(editor);
+		form.Show();
+		let backend = (SDLBackend)Application.Backend;
+		SDLTestInput.Activate(backend);
+		editor.Focus();
+		editor.Select(2, 0);
+		editor.MouseDoubleClick.Add(new (sender, args) => editor.Enabled = false);
+
+		SDLTestInput.MouseButton(backend, form, .MouseButtonDown, 10, 10, clicks: 2);
+		Test.Assert(!editor.Enabled && !editor.Capture && editor.SelectionStart == 2 && editor.SelectionLength == 0);
+		form.Close();
+		backend.Run(form);
+	}
+
+	[Test]
+	public static void SDLKeyDownDoesNotRedirectDefaultToNewFocus()
+	{
+		Application.UseBackend(.SDL2OpenGL);
+		let form = scope Form();
+		let first = new TextBox();
+		form.Controls.Add(first);
+		let second = new TextBox();
+		second.Location = .(0, 40);
+		second.Text = "seed";
+		form.Controls.Add(second);
+		form.Show();
+		let backend = (SDLBackend)Application.Backend;
+		SDLTestInput.Activate(backend);
+		first.Focus();
+		first.Text = "original";
+		first.SelectAll();
+		second.SelectAll();
+		bool disable = false;
+		first.KeyDown.Add(new [&] (sender, args) =>
+		{
+			if (disable)
+				first.Enabled = false;
+			second.Focus();
+		});
+
+		SDLTestInput.Key(backend, form, .DELETE);
+		Test.Assert(second.Focused && second.Text == "seed" && first.Text.IsEmpty);
+
+		disable = true;
+		first.Focus();
+		first.Text = "preserved";
+		first.SelectAll();
+		SDLTestInput.Key(backend, form, .DELETE);
+		Test.Assert(second.Focused && second.Text == "seed" && first.Text == "preserved");
+		form.Close();
+		backend.Run(form);
+	}
+
 	private static void DispatchKey(SDLBackend backend, Form form, SDL.Keycode key)
 	{
 		SDLTestInput.Key(backend, form, key);

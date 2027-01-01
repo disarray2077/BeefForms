@@ -283,9 +283,11 @@ extension SDLWindowSession
 			if (!IsCurrentInputTarget(target, snapshot, handleSnapshot))
 				break;
 			if (args.Clicks >= 2 && !args.Handled)
+			{
 				target.DispatchInput(.MouseDoubleClick, args);
-			if (!IsCurrentControl(target, snapshot, handleSnapshot))
-				break;
+				if (!IsCurrentInputTarget(target, snapshot, handleSnapshot))
+					break;
+			}
 
 			if (args.Button == .Left && !args.Handled)
 			{
@@ -353,7 +355,7 @@ extension SDLWindowSession
 			let text = scope String((char8*)&input.text.text);
 			let accepted = scope String();
 			target.FilterTextInput(text, accepted);
-			if (!IsCurrentControl(target, snapshot, handleSnapshot))
+			if (!IsCurrentInputTarget(target, snapshot, handleSnapshot))
 				break;
 			if (let editor = target as TextBoxBase)
 			{
@@ -363,7 +365,8 @@ extension SDLWindowSession
 		case .KeyDown:
 			if (!mActive)
 				break;
-			let target = mFocused ?? mForm;
+			let focused = mFocused;
+			let target = focused ?? mForm;
 			let handleSnapshot = target.HandleGeneration;
 			if (!target.IsEffectivelyEnabled || !target.IsEffectivelyVisible)
 				break;
@@ -383,8 +386,8 @@ extension SDLWindowSession
 			if (!IsCurrentControl(target, snapshot, handleSnapshot))
 				break;
 			mSuppressTextInput = args.SuppressKeyPress;
-			if (!args.Handled && !args.SuppressKeyPress)
-				DefaultKeyDown(input.key, args);
+			if (focused != null && !args.Handled && !args.SuppressKeyPress && focused.IsCurrentInputTarget(handleSnapshot))
+				DefaultKeyDown(focused, input.key, args);
 		case .KeyUp:
 			if (!mActive)
 				break;
@@ -457,14 +460,11 @@ extension SDLWindowSession
 		return result;
 	}
 
-	private void DefaultKeyDown(SDL.KeyboardEvent key, KeyEventArgs args)
+	private void DefaultKeyDown(Control target, SDL.KeyboardEvent key, KeyEventArgs args)
 	{
 		let shift = (key.keysym.mod & .SHIFT) != 0;
 		let ctrl = (key.keysym.mod & .CTRL) != 0;
 		let symbol = key.keysym.sym;
-		if (mFocused == null || !mFocused.IsEffectivelyEnabled || !mFocused.IsEffectivelyVisible)
-			return;
-		let target = mFocused;
 		let windowSnapshot = mWindowGeneration;
 		let targetSnapshot = target.HandleGeneration;
 		target.OnKeyDown_SDL(args, key.isRepeat != 0);
