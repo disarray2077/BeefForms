@@ -47,9 +47,12 @@ extension SDLWindowSession
 	{
 		if (!capture && mCaptured != control)
 			return;
+		let previous = mCaptured;
 		mCaptured = capture ? control : null;
 		mAutomaticCapture = false;
 		SDL.CaptureMouse(capture ? .True : .False);
+		if (previous != null && previous != mCaptured && previous == mPressed)
+			EndPress();
 	}
 
 	public bool FocusControl(Control control)
@@ -101,12 +104,24 @@ extension SDLWindowSession
 		}
 	}
 
+	private void EndPress(bool performDefault = false)
+	{
+		let pressed = mPressed;
+		if (pressed == null)
+			return;
+		mPressed = null;
+		RequestRedraw();
+		if (mAutomaticCapture && mCaptured == pressed)
+			SetCapture(pressed, false);
+		pressed.OnPressEnded_SDL(mPointerPosition, performDefault);
+	}
+
 	private void SetActive(bool active)
 	{
 		if (!active)
 		{
 			mSuppressTextInput = false;
-			mPressed = null;
+			EndPress();
 			if (mCaptured != null)
 				SetCapture(mCaptured, false);
 		}
@@ -274,6 +289,7 @@ extension SDLWindowSession
 
 			if (args.Button == .Left && !args.Handled)
 			{
+				EndPress();
 				mPressed = target;
 				RequestRedraw();
 				if (mCaptured == null)
@@ -293,30 +309,20 @@ extension SDLWindowSession
 			UpdateHover(input.button.x, input.button.y);
 			if (!IsCurrentWindow(snapshot))
 				break;
-			let hit = mHovered;
-			let target = mCaptured ?? hit;
+			let button = MouseButton(input.button.button);
+			let target = mCaptured ?? mHovered;
 			if (target == null)
+			{
+				if (button == .Left)
+					EndPress();
 				break;
+			}
 			let handleSnapshot = target.HandleGeneration;
 			let point = target.RootToLocalPoint(.(input.button.x, input.button.y));
-			let args = scope MouseEventArgs(MouseButton(input.button.button), input.button.clicks, point.x, point.y);
+			let args = scope MouseEventArgs(button, input.button.clicks, point.x, point.y);
 			target.DispatchInput(.MouseUp, args);
-			if (!IsCurrentControl(target, snapshot, handleSnapshot))
-				break;
-			if (args.Button == .Left)
-			{
-				let pressed = mPressed;
-				mPressed = null;
-				if (pressed != null)
-					RequestRedraw();
-				if (mAutomaticCapture && mCaptured == pressed)
-					SetCapture(mCaptured, false);
-				if (!args.Handled && hit == pressed)
-				{
-					if (let button = hit as ButtonBase)
-						button.PerformClick();
-				}
-			}
+			if (button == .Left && IsCurrentWindow(snapshot))
+				EndPress(!args.Handled && target == mPressed && mHovered == target && target.IsCurrentHandle(handleSnapshot));
 		case .MouseWheel:
 			int32 x, y;
 			if (mWheelHasPosition)
@@ -378,7 +384,7 @@ extension SDLWindowSession
 				break;
 			mSuppressTextInput = args.SuppressKeyPress;
 			if (!args.Handled && !args.SuppressKeyPress)
-				DefaultKeyDown(input.key);
+				DefaultKeyDown(input.key, args);
 		case .KeyUp:
 			if (!mActive)
 				break;
@@ -451,22 +457,23 @@ extension SDLWindowSession
 		return result;
 	}
 
-	private void DefaultKeyDown(SDL.KeyboardEvent key)
+	private void DefaultKeyDown(SDL.KeyboardEvent key, KeyEventArgs args)
 	{
 		let shift = (key.keysym.mod & .SHIFT) != 0;
 		let ctrl = (key.keysym.mod & .CTRL) != 0;
 		let symbol = key.keysym.sym;
 		if (mFocused == null || !mFocused.IsEffectivelyEnabled || !mFocused.IsEffectivelyVisible)
 			return;
-		if (let button = mFocused as ButtonBase)
-		{
-			if ((symbol == .SPACE || (symbol == .RETURN && button is Button)) && key.isRepeat == 0)
-				button.PerformClick();
+		let target = mFocused;
+		let windowSnapshot = mWindowGeneration;
+		let targetSnapshot = target.HandleGeneration;
+		target.OnKeyDown_SDL(args, key.isRepeat != 0);
+		if (args.Handled || !IsCurrentControl(target, windowSnapshot, targetSnapshot))
 			return;
-		}
-		if (!(mFocused is TextBoxBase))
+
+		let editor = target as TextBoxBase;
+		if (editor == null)
 			return;
-		let editor = (TextBoxBase)mFocused;
 		if (ctrl)
 		{
 			switch (symbol)

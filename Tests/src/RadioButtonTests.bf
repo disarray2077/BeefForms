@@ -132,6 +132,8 @@ class RadioButtonTests
 			input.key.keysym.sym = key == .Space ? .SPACE : .RIGHT;
 			SDLTestInput.SetWindow(ref input, radio.FindForm());
 			backend.[Friend]ProcessEvent(ref input);
+			input.type = .KeyUp;
+			backend.[Friend]ProcessEvent(ref input);
 		}
 #if BF_PLATFORM_WINDOWS
 		else

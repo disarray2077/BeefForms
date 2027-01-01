@@ -101,13 +101,44 @@ class SDLBackendTests
 		SDLTestInput.PushEvent(ref input);
 	}
 
-	private static void PushKey(SDL.Keycode key, SDL.KeyMod modifiers = .None)
+	private static void DispatchKey(SDLBackend backend, Form form, SDL.Keycode key)
 	{
-		SDL.Event input = .();
-		input.type = .KeyDown;
-		input.key.keysym.sym = key;
-		input.key.keysym.mod = modifiers;
-		SDLTestInput.PushEvent(ref input);
+		SDLTestInput.Key(backend, form, key);
+		SDLTestInput.Key(backend, form, key, .KeyUp);
+	}
+
+	[Test]
+	public static void SpaceClicksOnReleaseWhileFocusIsRetained()
+	{
+		Application.UseBackend(.SDL2OpenGL);
+		let form = scope Form();
+		let first = new Button();
+		let second = new Button();
+		second.Location = .(0, 40);
+		form.Controls.Add(first);
+		form.Controls.Add(second);
+		form.Show();
+		let backend = (SDLBackend)Application.Backend;
+		SDLTestInput.Activate(backend);
+		Test.Assert(first.Focus());
+		let events = scope String();
+		first.Click.Add(new (sender, args) => events.Append('C'));
+		second.Click.Add(new (sender, args) => events.Append('S'));
+		first.KeyUp.Add(new (sender, args) => events.Append('U'));
+		SDLTestInput.Key(backend, form, .SPACE);
+		SDLTestInput.Key(backend, form, .SPACE, isRepeat: true);
+		Test.Assert(events.IsEmpty);
+		SDLTestInput.Key(backend, form, .SPACE, .KeyUp);
+		Test.Assert(events == "CU");
+
+		SDLTestInput.Key(backend, form, .SPACE);
+		Test.Assert(second.Focus());
+		SDLTestInput.Key(backend, form, .SPACE, .KeyUp);
+		Test.Assert(first.Focus());
+		SDLTestInput.Key(backend, form, .SPACE, .KeyUp);
+		Test.Assert(events == "CUU");
+		form.Close();
+		backend.Run(form);
 	}
 
 	[Test]
@@ -121,19 +152,19 @@ class SDLBackendTests
 			let backend = (SDLBackend)Application.Backend;
 			backend.FrameLimit = 2;
 			SDLTestInput.Activate(backend);
-			PushClick(20, 20);
-			PushClick(240, 80);
-			PushClick(20, 110);
-			PushClick(20, 70);
-			backend.ProcessEvents();
+			SDLTestInput.Click(backend, form, 20, 20);
+			SDLTestInput.Click(backend, form, 240, 80);
+			SDLTestInput.Click(backend, form, 20, 110);
+			SDLTestInput.Click(backend, form, 20, 70);
 			SDL.Event input = .();
 			input.type = .TextInput;
 			Internal.MemCpy(&input.text.text, "Beef".Ptr, 4);
-			SDLTestInput.PushEvent(ref input);
-			PushKey(.LEFT);
-			PushKey(.BACKSPACE);
-			PushKey(.TAB);
-			PushKey(.SPACE);
+			SDLTestInput.SetWindow(ref input, form);
+			backend.[Friend]ProcessEvent(ref input);
+			DispatchKey(backend, form, .LEFT);
+			DispatchKey(backend, form, .BACKSPACE);
+			DispatchKey(backend, form, .TAB);
+			DispatchKey(backend, form, .SPACE);
 			SDL.SetWindowSize((SDL.Window*)form.Handle, 500, 300);
 			backend.ProcessEvents();
 			form.Location = .(80, 90);

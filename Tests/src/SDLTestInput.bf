@@ -46,6 +46,26 @@ static class SDLTestInput
 		backend.[Friend]ProcessEvent(ref input);
 	}
 
+	public static void Click(SDLBackend backend, Form form, int32 x, int32 y)
+	{
+		let handle = form.HandleGeneration;
+		MouseButton(backend, form, .MouseButtonDown, x, y);
+		if (form.IsCurrentHandle(handle))
+			MouseButton(backend, form, .MouseButtonUp, x, y);
+	}
+
+	public static void Key(SDLBackend backend, Form form, SDL.Keycode key, SDL.EventType type = .KeyDown,
+		bool isRepeat = false, SDL.KeyMod modifiers = .None)
+	{
+		SDL.Event input = .();
+		input.type = type;
+		input.key.keysym.sym = key;
+		input.key.keysym.mod = modifiers;
+		input.key.isRepeat = isRepeat ? 1 : 0;
+		SetWindow(ref input, form);
+		backend.[Friend]ProcessEvent(ref input);
+	}
+
 	public static void PushEvent(ref SDL.Event input, Form form = null)
 	{
 		let backend = (SDLBackend)Application.Backend;

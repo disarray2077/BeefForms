@@ -52,6 +52,10 @@ class CheckBoxTests
 			input.key.keysym.sym = .SPACE;
 			SDLTestInput.PushEvent(ref input);
 			sdl.ProcessEvents();
+			Test.Assert(check.Checked);
+			input.type = .KeyUp;
+			SDLTestInput.PushEvent(ref input);
+			sdl.ProcessEvents();
 			Test.Assert(!check.Checked);
 			sdl.FrameLimit = 1;
 			sdl.Run(form);

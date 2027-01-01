@@ -190,7 +190,7 @@ internal class SDLWindowSession : RefCounted
 		if (Control.IsAncestorOf(control, mCaptured))
 			SetCapture(mCaptured, false);
 		if (mPressed == control)
-			mPressed = null;
+			EndPress();
 		if (Control.IsAncestorOf(control, mHovered))
 			Hover(null);
 		mTextRenderer?.Forget(control);
@@ -240,7 +240,7 @@ internal class SDLWindowSession : RefCounted
 			if (Control.IsAncestorOf(control, mCaptured))
 				SetCapture(mCaptured, false);
 			if (Control.IsAncestorOf(control, mPressed))
-				mPressed = null;
+				EndPress();
 			if (Control.IsAncestorOf(control, mHovered))
 				Hover(null);
 		}

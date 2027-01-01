@@ -71,9 +71,10 @@ internal class SDLControlRenderer
 			if (state.Focused)
 				mCanvas.Border(bounds, 0.35f, 0.5f, 0.7f);
 		}
-		else if (control is Button)
+		else if (let button = control as Button)
 		{
-			let shade = state.Pressed && state.Hovered ? 0.9f : enabled && state.Hovered ? 0.96f : 253f / 255;
+			let pressed = button.SpacePressed || (state.Pressed && state.Hovered);
+			let shade = pressed ? 0.9f : enabled && state.Hovered ? 0.96f : 253f / 255;
 			if (state.Focused)
 				mCanvas.RoundedFill(bounds, 0, 120f / 255, 215f / 255);
 			else
