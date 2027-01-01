@@ -219,9 +219,9 @@ internal class SDLControlRenderer
 		}
 		let clip = parentClip.Intersect(.(bounds.X + 2, bounds.Y + 2, Math.Max(0, bounds.Width - 4), Math.Max(0, bounds.Height - 4)));
 		mCanvas.Clip(clip);
-		let caret = mTextService.TextPosition(editor, editor.Caret);
 		if (state.Focused)
 		{
+			let lineHeight = mTextService.LineHeight(editor);
 			if (editor.SelectionByteLength > 0)
 			{
 				int start = editor.SelectionByteStart;
@@ -234,13 +234,16 @@ internal class SDLControlRenderer
 					let a = mTextService.TextPosition(editor, start);
 					let b = mTextService.TextPosition(editor, lineEnd);
 					mCanvas.Fill(.(bounds.X + textInset + a.x - editor.ScrollX, bounds.Y + textInset + a.y - editor.ScrollY,
-						Math.Max(2, b.x - a.x), mTextService.LineHeight(editor)), 0.65f, 0.8f, 1);
+						Math.Max(2, b.x - a.x), lineHeight), 0.65f, 0.8f, 1);
 					start = lineEnd + 1;
 				}
 			}
 			if (!editor.ReadOnly && editor.IsCaretVisible(state.Ticks))
+			{
+				let caret = mTextService.TextPosition(editor, editor.Caret);
 				mCanvas.Fill(.(bounds.X + textInset + caret.x - editor.ScrollX, bounds.Y + textInset + caret.y - editor.ScrollY,
-					1, mTextService.LineHeight(editor)), 0.1f, 0.1f, 0.1f);
+					1, lineHeight), 0.1f, 0.1f, 0.1f);
+			}
 		}
 		Text(editor, bounds.X + textInset - editor.ScrollX, bounds.Y + textInset - editor.ScrollY);
 	}

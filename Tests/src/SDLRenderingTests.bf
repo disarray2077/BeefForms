@@ -110,19 +110,19 @@ class SDLRenderingTests
 		SDLTestInput.Activate(backend);
 		backend.[Friend]RenderIfNeeded();
 		backend.[Friend]mRenderThreadId = Thread.CurrentThreadId;
-		SDL.AddEventWatch(=> SDLBackend.[Friend]WatchWindowEvents, Internal.UnsafeCastToPtr(backend));
-		defer SDL.DelEventWatch(=> SDLBackend.[Friend]WatchWindowEvents, Internal.UnsafeCastToPtr(backend));
-		let frame = backend.GetSession(form).[Friend]mFrameTicks;
-		SDL.Delay(550);
+		let session = backend.GetSession(form);
+		Test.Assert(session.[Friend]mNextAnimationTick != uint64.MaxValue);
+		let due = SDL.GetTicks64();
+		session.[Friend]mNextAnimationTick = due;
 		SDL.Event exposure = .();
 		exposure.type = .WindowEvent;
 		exposure.window.windowEvent = .Exposed;
-		exposure.window.windowID = SDL.GetWindowID((SDL.Window*)form.Handle);
-		SDLTestInput.PushEvent(ref exposure);
-		Test.Assert(backend.GetSession(form).[Friend]mFrameTicks > frame);
-		backend.ProcessEvents();
-		Test.Assert(!backend.[Friend]RenderIfNeeded());
-		Test.Assert(!progress.NeedsPaint);
+		exposure.window.timestamp = (uint32)due;
+		SDLTestInput.SetWindow(ref exposure, form);
+		SDLBackend.[Friend]WatchWindowEvents(Internal.UnsafeCastToPtr(backend), &exposure);
+		Test.Assert(session.[Friend]mNextAnimationTick > due && session.[Friend]mNextAnimationTick != uint64.MaxValue);
+		backend.[Friend]ProcessEvent(ref exposure);
+		Test.Assert(!session.[Friend]mRedrawRequested && !progress.NeedsPaint);
 	}
 
 	[Test]

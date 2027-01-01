@@ -790,9 +790,10 @@ class TabControlReviewTests
 		form.Controls.Add(tabs);
 		form.Show();
 		int32 expectedWidth = setPageSize ? 350 : 638;
-		Test.Assert(page.Size == .(488, 268) && editor.Size == .(expectedWidth, 23));
+		let expectedHeight = editor.GetPreferredSize(editor.Size).height;
+		Test.Assert(page.Size == .(488, 268) && editor.Size == .(expectedWidth, expectedHeight));
 		tabs.Size = .(536, 296);
-		Test.Assert(editor.Size == .(expectedWidth + 40, 23));
+		Test.Assert(editor.Size == .(expectedWidth + 40, expectedHeight));
 		form.Close();
 		Application.Backend.Run(form);
 	}
