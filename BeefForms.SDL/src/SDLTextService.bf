@@ -100,7 +100,7 @@ internal class SDLTextService
 
 	private void NormalizeEditorText(Control control, String display)
 	{
-		if (let editor = control as TextBoxBase)
+		if (let editor = control as ITextEditorHost)
 		{
 			if (editor.Multiline)
 				display.Replace("\r\n", "\n");
@@ -169,12 +169,12 @@ internal class SDLTextService
 		return .(measured.width + padding, measured.height);
 	}
 
-	public Size MeasureEditorContent(TextBoxBase editor)
+	public Size MeasureEditorContent(TextEditor editor)
 	{
-		let size = MeasureText(editor);
+		let size = MeasureText(editor.Owner);
 		// Layout's rendered bounds can omit a trailing empty line; the caret can occupy it.
 		let end = TextPosition(editor, editor.Text.Length);
-		return .(Math.Max(size.width, end.x), Math.Max(size.height, end.y + LineHeight(editor)));
+		return .(Math.Max(size.width, end.x), Math.Max(size.height, end.y + LineHeight(editor.Owner)));
 	}
 
 	public struct TextLine
@@ -249,49 +249,49 @@ internal class SDLTextService
 		return .((int32)width, (int32)(Math.Max(fullHeight, lineSkip) + lineSkip * Math.Max(0, rows - 1)));
 	}
 
-	public Point TextPosition(TextBoxBase control, int position)
+	public Point TextPosition(TextEditor editor, int position)
 	{
 		int line = 0;
-		if (control.Multiline)
+		if (editor.Multiline)
 		{
 			for (int i < position)
 			{
-				if (control.Text[i] == '\n')
+				if (editor.Text[i] == '\n')
 					line++;
 			}
 		}
-		let start = control.Multiline ? control.Text.LineStart(position) : 0;
+		let start = editor.Multiline ? editor.Text.LineStart(position) : 0;
 		var end = position;
-		if (control.Multiline && end > start && end < control.Text.Length && control.Text[end - 1] == '\r' && control.Text[end] == '\n')
+		if (editor.Multiline && end > start && end < editor.Text.Length && editor.Text[end - 1] == '\r' && editor.Text[end] == '\n')
 			end--;
-		let text = scope String(control.Text, start, end - start);
-		NormalizeEditorText(control, text);
-		return .(Measure(control, text), (int32)(line * LineHeight(control)));
+		let text = scope String(editor.Text, start, end - start);
+		NormalizeEditorText(editor.Owner, text);
+		return .(Measure(editor.Owner, text), (int32)(line * LineHeight(editor.Owner)));
 	}
 
-	public int HitText(TextBoxBase control, int x, int y)
+	public int HitText(TextEditor editor, int x, int y)
 	{
-		let line = control.Multiline ? Math.Max(0, (y + control.BorderWidth + control.ScrollY - EditorTextInset) / LineHeight(control)) : 0;
+		let line = editor.Multiline ? Math.Max(0, (y + editor.Owner.BorderWidth + editor.ScrollY - EditorTextInset) / LineHeight(editor.Owner)) : 0;
 		int start = 0;
 		for (int i < line)
 		{
-			let end = control.Text.IndexOf('\n', start);
+			let end = editor.Text.IndexOf('\n', start);
 			if (end < 0)
-				return control.Text.Length;
+				return editor.Text.Length;
 			start = end + 1;
 		}
-		let end = control.Multiline ? control.Text.LineEnd(start) : control.Text.Length;
-		let text = scope String(control.Text, start, end - start);
-		NormalizeEditorText(control, text);
+		let end = editor.Multiline ? editor.Text.LineEnd(start) : editor.Text.Length;
+		let text = scope String(editor.Text, start, end - start);
+		NormalizeEditorText(editor.Owner, text);
 		let boundaries = scope List<int>();
 		TextEncodingHelper.GetCharacterBoundaries(text, boundaries);
-		let target = x + control.BorderWidth + control.ScrollX - EditorTextInset;
+		let target = x + editor.Owner.BorderWidth + editor.ScrollX - EditorTextInset;
 		int low = 0, high = boundaries.Count - 1;
 		while (low < high)
 		{
 			let middle = (low + high) / 2;
-			let left = Measure(control, text.Substring(0, boundaries[middle]));
-			let right = Measure(control, text.Substring(0, boundaries[middle + 1]));
+			let left = Measure(editor.Owner, text.Substring(0, boundaries[middle]));
+			let right = Measure(editor.Owner, text.Substring(0, boundaries[middle + 1]));
 			if (target < (left + right) / 2)
 				high = middle;
 			else

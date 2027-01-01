@@ -1,5 +1,6 @@
 using System;
 using System.Windows.Forms;
+using BeefForms.Backends;
 
 using internal System.Windows.Forms;
 using internal BeefForms.Backends;
@@ -52,6 +53,41 @@ class Win32TextTests
 		editor.Text = "ação 🎉";
 		let changedLength = Win32.GetWindowText(editor.Handle, &buffer, buffer.Count);
 		Test.Assert(scope String(Span<char16>(&buffer, changedLength)) == editor.Text);
+	}
+
+	[Test]
+	public static void NativeFocusLossClearsPendingSurrogateBeforeLostFocus()
+	{
+		Application.UseBackend(.Win32);
+		let backend = (Win32Backend)Application.Backend;
+		let form = scope Form();
+		let combo = new ComboBox();
+		let editor = new TextBox();
+		editor.Location = .(0, 40);
+		form.Controls.Add(combo);
+		form.Controls.Add(editor);
+		form.Show();
+		Test.Assert(combo.Focus());
+
+		int losses = 0;
+		for (let target in scope Control[](combo, editor))
+		{
+			target.LostFocus.Add(new [&] (sender, args) =>
+			{
+				Test.Assert(backend.[Friend]mHighSurrogate == 0 && backend.[Friend]mSurrogateControl == null);
+				losses++;
+			});
+		}
+
+		Win32.SendMessage(Win32.GetFocus(), Win32.WM_CHAR, (uint*)(void*)0xD83D, null);
+		Test.Assert(combo.Text == "\u{FFFD}" && backend.[Friend]mSurrogateControl == null);
+		Test.Assert(editor.Focus() && losses == 1);
+
+		Win32.SendMessage(Win32.GetFocus(), Win32.WM_CHAR, (uint*)(void*)0xD83D, null);
+		Test.Assert(backend.[Friend]mSurrogateControl == editor);
+		Test.Assert(combo.Focus() && losses == 2);
+		form.Close();
+		backend.Run(form);
 	}
 
 	[Test]

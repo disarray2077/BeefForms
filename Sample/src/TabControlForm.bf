@@ -27,6 +27,21 @@ class TabControlForm : Form
 		editor.Text = "BeefForms";
 		general.Controls.Add(label);
 		general.Controls.Add(editor);
+
+		let languageLabel = new Label();
+		languageLabel.Text = "Language:";
+		languageLabel.Location = .(16, 56);
+		languageLabel.Size = .(80, 24);
+		let language = new ComboBox();
+		language.DropDownStyle = .DropDownList;
+		language.Location = .(100, 52);
+		language.Size = .(350, 26);
+		language.Anchor = .Top | .Left | .Right;
+		language.Items.AddRange(scope String[]("English", "French", "German", "Portuguese", "Spanish"));
+		language.SelectedIndex = 0;
+		general.Controls.Add(languageLabel);
+		general.Controls.Add(language);
+
 		let options = new TabPage("Options");
 		let check = new CheckBox();
 		check.Location = .(16, 20);

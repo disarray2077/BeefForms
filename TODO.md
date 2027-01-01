@@ -52,8 +52,6 @@ or a complete WinForms API inventory.
   and keyboard navigation across backends.
 - [ ] **ListView**: items, columns, subitems, view modes, selection events,
   and keyboard navigation across backends.
-- [ ] **Drop-down selection (ComboBox)**: item collections, editable and
-  selection-only styles, popup interaction, and selection events across backends.
 - [ ] **Button and CheckBox content padding**: `Padding` is stored but does not
   inset their content on either backend. Keep the existing rendering paths for
   now; margins remain supported by container layout.

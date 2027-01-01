@@ -1,12 +1,14 @@
 using System;
 using System.Drawing;
 using System.Windows;
+using BeefForms.Backends;
 
 using internal System.Windows.Forms;
+using internal BeefForms.Backends;
 
 namespace System.Windows.Forms;
 
-extension TextBoxBase
+extension TextEditor
 {
 	internal int32 ScrollX { get; private set; }
 	internal int32 ScrollY { get; private set; }
@@ -51,7 +53,7 @@ extension TextBoxBase
 		ScrollY = Math.Max(0, offset.y);
 		mCaretRevealPending = false;
 		InvalidateScroll();
-		UpdateBackend(.Scroll);
+		Owner.UpdateBackend(.Scroll);
 	}
 
 	internal void PrepareScroll(Point caret, int32 lineHeight, Size viewport, Size content, Size trailingMargin, bool focused)

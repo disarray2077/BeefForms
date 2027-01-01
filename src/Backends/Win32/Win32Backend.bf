@@ -47,6 +47,8 @@ internal class Win32Backend : FormsBackend
 			return (char16*)&Win32.USERCONTROL_CLASS;
 		if (control is ButtonBase || control is GroupBox)
 			return (char16*)&Win32.BUTTON_CLASS;
+		if (control is ComboBox)
+			return (char16*)&Win32.COMBOBOX_CLASS;
 		if (control is TextBoxBase)
 			return (char16*)&Win32.EDIT_CLASS;
 		if (control is ProgressBar)
@@ -77,6 +79,12 @@ internal class Win32Backend : FormsBackend
 				style |= Win32.PBS_SMOOTH;
 			if (progress.Style == .Marquee)
 				style |= Win32.PBS_MARQUEE;
+		}
+		if (let combo = control as ComboBox)
+		{
+			style |= Win32.WS_VSCROLL | Win32.CBS_AUTOHSCROLL | Win32.CBS_NOINTEGRALHEIGHT;
+			style |= combo.DropDownStyle == .Simple ? Win32.CBS_SIMPLE :
+				(combo.DropDownStyle == .DropDown ? Win32.CBS_DROPDOWN : Win32.CBS_DROPDOWNLIST);
 		}
 		if (let textBox = control as TextBoxBase)
 		{
@@ -179,6 +187,8 @@ internal class Win32Backend : FormsBackend
 		}
 		if (!(control is Form))
 			Win32.SetWindowSubclass(handle, => ChildWindowProc, 1, 0);
+		if (let combo = control as ComboBox)
+			SubclassComboEditor(combo);
 		UpdateControl(control, .All);
 		for (let child in control.Controls)
 		{
@@ -267,7 +277,8 @@ internal class Win32Backend : FormsBackend
 						Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
 			}
 		}
-		if (change == .Text)
+		let combo = control as ComboBox;
+		if (change == .Text && combo == null)
 			Win32.SetWindowText(control.GetHandle(), control.Text.ToScopedNativeWChar!());
 		if (change == .Font || change == .All)
 			Win32.SendMessage(control.GetHandle(), Win32.WM_SETFONT, (uint*)GetNativeFont(control).Handle, (int*)(void*)1);
@@ -275,7 +286,9 @@ internal class Win32Backend : FormsBackend
 			Win32.EnableWindow(control.GetHandle(), control.IsEffectivelyEnabled ? 1 : 0);
 		if (change == .Border && !(control is Form))
 			UpdateBorderStyle(control);
-		if (change == .Bounds || change == .Constraints || change == .Parent || change == .All)
+		let updateBounds = change == .Bounds || change == .Parent || change == .All ||
+			(combo == null ? change == .Constraints : (change == .Font || change == .Items));
+		if (updateBounds)
 		{
 			let size = control.Size;
 			let location = control.Location;
@@ -286,6 +299,8 @@ internal class Win32Backend : FormsBackend
 			else
 				Win32.SetWindowPos(control.GetHandle(), null, location.x - offset.x, location.y - offset.y, size.width, size.height, Win32.SWP_NOZORDER);
 		}
+		if (combo != null)
+			UpdateComboBox(combo, change, updateBounds);
 		if (change == .Scroll || change == .All)
 		{
 			if (let scrollable = control as ScrollableControl)
@@ -303,14 +318,14 @@ internal class Win32Backend : FormsBackend
 			if (let radio = control as RadioButton)
 				Win32.SendMessage(control.GetHandle(), Win32.BM_SETCHECK, (uint*)(void*)(radio.Checked ? 1 : 0), null);
 		}
-		if (let editor = control as TextBoxBase)
+		if (let textBox = control as TextBoxBase)
 		{
 			if (change == .ReadOnly || change == .All)
-				Win32.SendMessage(control.GetHandle(), Win32.EM_SETREADONLY, (uint*)(void*)(editor.ReadOnly ? 1 : 0), null);
+				Win32.SendMessage(control.GetHandle(), Win32.EM_SETREADONLY, (uint*)(void*)(textBox.ReadOnly ? 1 : 0), null);
 			if (change == .Selection || change == .All)
 				Win32.SendMessage(control.GetHandle(), Win32.EM_SETSEL,
-					(uint*)(void*)TextEncodingHelper.ToUtf16Offset(editor.Text, editor.SelectionAnchor),
-					(int*)(void*)TextEncodingHelper.ToUtf16Offset(editor.Text, editor.Caret));
+					(uint*)(void*)TextEncodingHelper.ToUtf16Offset(textBox.Text, textBox.Editor.SelectionAnchor),
+					(int*)(void*)TextEncodingHelper.ToUtf16Offset(textBox.Text, textBox.Editor.Caret));
 		}
 		Win32.InvalidateRect(control.GetHandle(), null, true);
 	}

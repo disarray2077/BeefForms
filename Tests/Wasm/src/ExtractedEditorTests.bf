@@ -44,6 +44,16 @@ class ExtractedEditorTests
 		shutdown.Text = "Close from filter";
 		shutdown.TextInput.Add(new (sender, args) => form.Close());
 		form.Controls.Add(shutdown);
+
+		let combo = new ComboBox();
+		combo.Location = .(12, 260);
+		combo.Size = .(320, 28);
+		combo.Items.AddRange(scope String[]("First", "Second"));
+		combo.SelectedIndex = 0;
+		combo.TextChanged.Add(new (sender, args) => Console.WriteLine(scope $"COMBO:{combo.Text}"));
+		combo.DropDown.Add(new (sender, args) => Console.WriteLine("OPENED"));
+		form.Controls.Add(combo);
+
 		form.Disposed.Add(new (sender, args) => Console.WriteLine("CLOSED"));
 		form.Shown.Add(new (sender, args) => Console.WriteLine("READY"));
 		Application.Run(form);

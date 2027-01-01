@@ -23,6 +23,8 @@ internal enum ControlChange
 	Multiline,
 	Selection,
 	Tabs,
+	Items,
+	CloseDropDown,
 	Scroll,
 	Visibility,
 	Parent,

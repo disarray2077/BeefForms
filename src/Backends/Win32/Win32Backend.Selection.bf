@@ -10,24 +10,26 @@ namespace BeefForms.Backends;
 #if BF_PLATFORM_WINDOWS
 extension Win32Backend
 {
-	private void SynchronizeNativeSelection(TextBoxBase editor, StringView text)
+	private void SynchronizeNativeSelection(TextBoxBase textBox, StringView text)
 	{
-		if (editor.GetHandle() == null || mInsertingText || editor.UpdatingText)
+		if (textBox.GetHandle() == null || mInsertingText || textBox.UpdatingText)
 			return;
+
 		uint32 nativeStart = 0, nativeEnd = 0;
-		Win32.SendMessage(editor.GetHandle(), Win32.EM_GETSEL, (uint*)&nativeStart, (int*)&nativeEnd);
+		Win32.SendMessage(textBox.GetHandle(), Win32.EM_GETSEL, (uint*)&nativeStart, (int*)&nativeEnd);
 		let start = TextEncodingHelper.ToUtf8Offset(text, nativeStart);
 		let end = TextEncodingHelper.ToUtf8Offset(text, nativeEnd);
-		var caretAtStart = start != end && editor.SelectionAnchor == end;
+
 		// EM_GETSEL sorts the endpoints; the visible caret identifies the active end.
-		if (start != end && IsFocused(editor) && Win32.GetCaretPos(var caret))
+		var caretAtStart = start != end && textBox.Editor.SelectionAnchor == end;
+		if (start != end && IsFocused(textBox) && Win32.GetCaretPos(var caret))
 		{
 			// Let the edit control account for its border and text margins when locating the caret.
 			let point = (int*)(void*)(int)(((uint32)(uint16)caret.y << 16) | (uint16)caret.x);
-			let position = (uint)(void*)Win32.SendMessage(editor.GetHandle(), Win32.EM_CHARFROMPOS, null, point);
+			let position = (uint)(void*)Win32.SendMessage(textBox.GetHandle(), Win32.EM_CHARFROMPOS, null, point);
 			caretAtStart = (position & 0xFFFF) == nativeStart;
 		}
-		editor.NotifySelection(caretAtStart ? end : start, caretAtStart ? start : end, text);
+		textBox.Editor.SetSelectionBytes(caretAtStart ? end : start, caretAtStart ? start : end, text);
 	}
 
 	private void SynchronizeSelectionAfterMessage(TextBoxBase editor, uint32 message)

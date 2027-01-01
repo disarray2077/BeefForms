@@ -161,6 +161,41 @@ static class Win32
 	[Import("user32.dll"), LinkName("PeekMessageW")]
 	public static extern BOOL PeekMessage(out MSG message, void* window, uint minimum, uint maximum, uint flags);
 
+	public const uint CBS_SIMPLE = 1;
+	public const uint CBS_DROPDOWN = 2;
+	public const uint CBS_DROPDOWNLIST = 3;
+	public const uint CBS_AUTOHSCROLL = 0x40;
+	public const uint CBS_NOINTEGRALHEIGHT = 0x400;
+	public const uint CB_GETEDITSEL = 0x140;
+	public const uint CB_SETEDITSEL = 0x142;
+	public const uint CB_ADDSTRING = 0x143;
+	public const uint CB_GETCOUNT = 0x146;
+	public const uint CB_GETCURSEL = 0x147;
+	public const uint CB_RESETCONTENT = 0x14B;
+	public const uint CB_SETCURSEL = 0x14E;
+	public const uint CB_SHOWDROPDOWN = 0x14F;
+	public const uint CB_GETDROPPEDSTATE = 0x157;
+	public const uint CB_SETDROPPEDWIDTH = 0x160;
+	public const uint CBN_SELCHANGE = 1;
+	public const uint CBN_SETFOCUS = 3;
+	public const uint CBN_KILLFOCUS = 4;
+	public const uint CBN_EDITCHANGE = 5;
+	public const uint CBN_DROPDOWN = 7;
+	public const uint CBN_CLOSEUP = 8;
+	public const uint CBN_SELENDOK = 9;
+
+	[CRepr]
+	public struct COMBOBOXINFO
+	{
+		public uint32 cbSize;
+		public RECT rcItem, rcButton;
+		public uint32 stateButton;
+		public void* hwndCombo, hwndItem, hwndList;
+	}
+
+	[Import("user32.dll"), CLink]
+	public static extern BOOL GetComboBoxInfo(void* window, ref COMBOBOXINFO info);
+
 	public const uint WM_COMMAND = 0x0111;
 	public const uint WM_NOTIFY = 0x004E;
 	public const uint TCM_FIRST = 0x1300;
@@ -569,6 +604,7 @@ static class Win32
 	public static char16[?] USERCONTROL_CLASS = "BeefFormsUserControl".ToConstNativeW();
 	public static char16[?] BUTTON_CLASS = "BUTTON".ToConstNativeW();
 	public static char16[?] STATIC_CLASS = "STATIC".ToConstNativeW();
+	public static char16[?] COMBOBOX_CLASS = "COMBOBOX".ToConstNativeW();
 	public static char16[?] EDIT_CLASS = "EDIT".ToConstNativeW();
 	public static char16[?] RICHEDIT_CLASS = "RichEdit20W".ToConstNativeW();
 }

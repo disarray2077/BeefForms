@@ -16,14 +16,14 @@ class SDLEditorRenderingTests
 	{
 		let first = scope TextBox();
 		let second = scope TextBox();
-		first.RestartCaretBlink(100);
-		second.RestartCaretBlink(400);
-		Test.Assert(first.IsCaretVisible(649) && !first.IsCaretVisible(650));
-		Test.Assert(second.IsCaretVisible(650));
-		Test.Assert(first.GetNextCaretTick(650) == 1100 && second.GetNextCaretTick(650) == 950);
-		Test.Assert(!first.IsCaretVisible(1099) && first.IsCaretVisible(1100));
-		first.RestartCaretBlink(700);
-		Test.Assert(first.IsCaretVisible(700) && first.GetNextCaretTick(700) == 1250);
+		first.Editor.RestartCaretBlink(100);
+		second.Editor.RestartCaretBlink(400);
+		Test.Assert(first.Editor.IsCaretVisible(649) && !first.Editor.IsCaretVisible(650));
+		Test.Assert(second.Editor.IsCaretVisible(650));
+		Test.Assert(first.Editor.GetNextCaretTick(650) == 1100 && second.Editor.GetNextCaretTick(650) == 950);
+		Test.Assert(!first.Editor.IsCaretVisible(1099) && first.Editor.IsCaretVisible(1100));
+		first.Editor.RestartCaretBlink(700);
+		Test.Assert(first.Editor.IsCaretVisible(700) && first.Editor.GetNextCaretTick(700) == 1250);
 	}
 
 	[Test]
@@ -56,9 +56,9 @@ class SDLEditorRenderingTests
 		form.Controls.Add(editor); form.Controls.Add(other); form.Show();
 		let backend = (SDLBackend)Application.Backend;
 		SDLTestInput.Activate(backend);
-		editor.Focus(); editor.SetCaret(editor.Text.Length, false);
+		editor.Focus(); editor.Editor.SetCaret(editor.Text.Length, false);
 		backend.[Friend]RenderIfNeeded(true);
-		Test.Assert(editor.ScrollX > 0 && editor.ScrollY > 0);
+		Test.Assert(editor.Editor.ScrollX > 0 && editor.Editor.ScrollY > 0);
 		test(editor, other, backend);
 	}
 
@@ -67,15 +67,15 @@ class SDLEditorRenderingTests
 	{
 		WithEditor(scope (editor, other, backend) =>
 		{
-			editor.SetScrollOffset(.(0, 0));
+			editor.Editor.SetScrollOffset(.(0, 0));
 			backend.[Friend]RenderIfNeeded(true);
-			Test.Assert(editor.ScrollX == 0 && editor.ScrollY == 0 && !editor.NeedsScrollPreparation);
+			Test.Assert(editor.Editor.ScrollX == 0 && editor.Editor.ScrollY == 0 && !editor.Editor.NeedsScrollPreparation);
 			editor.Invalidate();
 			backend.[Friend]RenderIfNeeded(true);
-			Test.Assert(editor.ScrollX == 0 && editor.ScrollY == 0);
-			editor.SetCaret(editor.Caret - 1, false);
+			Test.Assert(editor.Editor.ScrollX == 0 && editor.Editor.ScrollY == 0);
+			editor.Editor.SetCaret(editor.Editor.Caret - 1, false);
 			backend.[Friend]RenderIfNeeded(true);
-			Test.Assert(editor.ScrollX > 0 && editor.ScrollY > 0);
+			Test.Assert(editor.Editor.ScrollX > 0 && editor.Editor.ScrollY > 0);
 		});
 	}
 
@@ -87,7 +87,7 @@ class SDLEditorRenderingTests
 			other.Focus();
 			editor.Text = "short";
 			backend.[Friend]RenderIfNeeded(true);
-			Test.Assert(editor.ScrollX == 0 && editor.ScrollY == 0);
+			Test.Assert(editor.Editor.ScrollX == 0 && editor.Editor.ScrollY == 0);
 		});
 	}
 
@@ -96,9 +96,9 @@ class SDLEditorRenderingTests
 	{
 		WithEditor(scope (editor, other, backend) =>
 		{
-			editor.SelectAll(); editor.ReplaceSelection("x");
+			editor.SelectAll(); editor.Editor.ReplaceSelection("x");
 			backend.[Friend]RenderIfNeeded(true);
-			Test.Assert(editor.Caret == 1 && editor.ScrollX == 0 && editor.ScrollY == 0);
+			Test.Assert(editor.Editor.Caret == 1 && editor.Editor.ScrollX == 0 && editor.Editor.ScrollY == 0);
 		});
 	}
 
@@ -107,18 +107,18 @@ class SDLEditorRenderingTests
 	{
 		WithEditor(scope (editor, other, backend) =>
 		{
-			editor.SetScrollOffset(.(0, 0));
+			editor.Editor.SetScrollOffset(.(0, 0));
 			backend.[Friend]RenderIfNeeded(true);
 			editor.Size = .(110, 60);
 			editor.Font = new System.Drawing.Font("Segoe UI", 16);
 			backend.[Friend]RenderIfNeeded(true);
-			Test.Assert(editor.ScrollX == 0 && editor.ScrollY == 0);
-			editor.SetCaret(editor.Text.Length, false);
+			Test.Assert(editor.Editor.ScrollX == 0 && editor.Editor.ScrollY == 0);
+			editor.Editor.SetCaret(editor.Text.Length, false);
 			backend.[Friend]RenderIfNeeded(true);
-			Test.Assert(editor.ScrollX > 0 && editor.ScrollY > 0);
+			Test.Assert(editor.Editor.ScrollX > 0 && editor.Editor.ScrollY > 0);
 			editor.Size = .(2000, 2000);
 			backend.[Friend]RenderIfNeeded(true);
-			Test.Assert(editor.ScrollX == 0 && editor.ScrollY == 0);
+			Test.Assert(editor.Editor.ScrollX == 0 && editor.Editor.ScrollY == 0);
 		});
 	}
 
@@ -130,10 +130,10 @@ class SDLEditorRenderingTests
 			editor.Text = "first\n\n";
 			let lineHeight = backend.TextService.LineHeight(editor);
 			editor.Size = .(130, lineHeight + 8);
-			editor.SetCaret(editor.Text.Length, false);
+			editor.Editor.SetCaret(editor.Text.Length, false);
 			backend.[Friend]RenderIfNeeded(true);
-			let caret = backend.TextService.TextPosition(editor, editor.Caret);
-			Test.Assert(editor.ScrollY > 0 && caret.y + lineHeight - editor.ScrollY <= editor.Size.height - 8);
+			let caret = backend.TextService.TextPosition(editor.Editor, editor.Editor.Caret);
+			Test.Assert(editor.Editor.ScrollY > 0 && caret.y + lineHeight - editor.Editor.ScrollY <= editor.Size.height - 8);
 		});
 	}
 
@@ -142,18 +142,18 @@ class SDLEditorRenderingTests
 	{
 		WithEditor(scope (editor, other, backend) =>
 		{
-			editor.RestartCaretBlink(uint64.MaxValue);
-			editor.SetCaret(editor.Caret - 1, false);
-			Test.Assert(editor.[Friend]mCaretBlinkStartedAt <= SDL.GetTicks64());
-			editor.RestartCaretBlink(uint64.MaxValue);
+			editor.Editor.RestartCaretBlink(uint64.MaxValue);
+			editor.Editor.SetCaret(editor.Editor.Caret - 1, false);
+			Test.Assert(editor.Editor.[Friend]mCaretBlinkStartedAt <= SDL.GetTicks64());
+			editor.Editor.RestartCaretBlink(uint64.MaxValue);
 			SDLTestInput.TypeText(backend, "x");
-			Test.Assert(editor.[Friend]mCaretBlinkStartedAt <= SDL.GetTicks64());
-			other.Focus(); editor.RestartCaretBlink(uint64.MaxValue); editor.Focus();
-			Test.Assert(editor.[Friend]mCaretBlinkStartedAt <= SDL.GetTicks64());
+			Test.Assert(editor.Editor.[Friend]mCaretBlinkStartedAt <= SDL.GetTicks64());
+			other.Focus(); editor.Editor.RestartCaretBlink(uint64.MaxValue); editor.Focus();
+			Test.Assert(editor.Editor.[Friend]mCaretBlinkStartedAt <= SDL.GetTicks64());
 			SDLTestInput.SetActive(backend, false);
-			editor.RestartCaretBlink(uint64.MaxValue);
+			editor.Editor.RestartCaretBlink(uint64.MaxValue);
 			SDLTestInput.SetActive(backend, true);
-			Test.Assert(editor.[Friend]mCaretBlinkStartedAt <= SDL.GetTicks64());
+			Test.Assert(editor.Editor.[Friend]mCaretBlinkStartedAt <= SDL.GetTicks64());
 		});
 	}
 }

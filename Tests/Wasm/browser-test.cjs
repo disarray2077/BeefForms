@@ -85,13 +85,27 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('#output').value.includes('MULTILINE:é😀|three'));
     await tap(30, 172);
     assert.equal(await page.locator('dialog').count(), 0);
+
+    await tap(30, 270);
+    assert.equal(await input.inputValue(), 'First');
+    await input.fill('Custom');
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('#output').value.includes('COMBO:Custom'));
+
+    await tap(324, 270);
+    await page.waitForFunction(() => document.querySelector('#output').value.includes('OPENED'));
+    assert.equal(await page.locator('dialog').count(), 0);
+    await tap(30, 252);
+    await page.waitForFunction(() => document.querySelector('#output').value.includes('COMBO:Second'));
+    assert.equal(await page.locator('dialog').count(), 0);
+
     await tap(30, 222);
     await input.fill('close');
     await page.getByRole('button', { name: 'Done', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('#output').value.includes('CLOSED'));
     assert.equal(await page.locator('dialog').count(), 0);
     assert.deepEqual(errors, []);
-    console.log('PASS: touch editor, deferred filtering, Cancel, deletion, multiline Unicode, read-only, and close during filtering.');
+    console.log('PASS: touch editor, deferred filtering, Cancel, deletion, multiline Unicode, read-only, ComboBox selection, and close during filtering.');
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

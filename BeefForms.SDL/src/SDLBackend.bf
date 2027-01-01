@@ -316,6 +316,15 @@ internal class SDLBackend : FormsBackend
 		}
 	}
 
+	public override bool TryOpenComboDropDown(ComboBox combo)
+	{
+		let session = GetSession(combo);
+		if (session == null)
+			return false;
+		using (session.Retain())
+			return session.TryOpenComboDropDown(combo);
+	}
+
 	public override bool IsFocused(Control control)
 		=> GetSession(control)?.IsFocused(control) ?? false;
 	public override bool HasCapture(Control control)

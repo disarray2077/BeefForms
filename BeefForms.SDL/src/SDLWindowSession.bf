@@ -72,7 +72,7 @@ internal class SDLWindowSession : RefCounted
 	private bool mRedrawRequested, mShowPending;
 	private uint64 mFrameTicks, mNextAnimationTick = uint64.MaxValue;
 #if BF_PLATFORM_WASM
-	private TextBoxBase mExtractedEditor;
+	private Control mExtractedEditor;
 	private append String mExtractedOriginal = .();
 	private Generation mExtractedHandle;
 #endif
@@ -91,8 +91,10 @@ internal class SDLWindowSession : RefCounted
 		{
 			if (let progress = control as ProgressBar)
 				progress.RestartMarquee(SDL.GetTicks64());
-			if (let editor = control as TextBoxBase)
+			if (let editor = (control as ITextEditorHost)?.Editor)
 				editor.InvalidateScroll();
+			if (let combo = control as ComboBox)
+				combo.RevealItem(combo.SelectedIndex);
 			return;
 		}
 		mForm = (Form)control;
@@ -169,6 +171,7 @@ internal class SDLWindowSession : RefCounted
 		mContext = default;
 		SDL.DestroyWindow(mWindow);
 		mWindow = null;
+		mPopupOwner = null;
 		mRunning = false;
 		mShowPending = false;
 		mPointerInside = false;
@@ -183,6 +186,14 @@ internal class SDLWindowSession : RefCounted
 		if (Control.IsAncestorOf(control, mExtractedEditor))
 			CancelExtractedEditor();
 #endif
+		if (Control.IsAncestorOf(control, mPopupOwner))
+			mPopupOwner = null;
+		if (let combo = control as ComboBox)
+		{
+			combo.DropDownPageSize = 0;
+			combo.ReleaseRowTextures();
+		}
+
 		let generation = control.HandleGeneration;
 		RequestRedraw();
 		if (Control.IsAncestorOf(control, mFocused))
@@ -205,28 +216,39 @@ internal class SDLWindowSession : RefCounted
 
 	public void UpdateControl(Control control, ControlChange change)
 	{
+		if (let combo = control as ComboBox)
+		{
+			if (change == .CloseDropDown && combo == mPopupOwner)
+				mPopupOwner = null;
+			if (change == .CloseDropDown || change == .Items || change == .Value || change == .Bounds || change == .Font)
+				combo.RevealItem(combo.SelectedIndex);
+		}
+
 		if (let tabs = control as TabControl)
 		{
 			if (change == .Selection || change == .Tabs || change == .Bounds || change == .Font)
 				tabs.RevealSelectedHeader();
 		}
+
 #if BF_PLATFORM_WASM
 		if (mExtractedEditor != null && Control.IsAncestorOf(control, mExtractedEditor) &&
 			(!mExtractedEditor.IsEffectivelyVisible || !mExtractedEditor.IsEffectivelyEnabled ||
-			(control == mExtractedEditor && (change == .Text || change == .ReadOnly || change == .Multiline || change == .Parent))))
+			(control == mExtractedEditor && (change == .Text || change == .Value || change == .ReadOnly || change == .Multiline || change == .Parent))))
 			CancelExtractedEditor();
 #endif
+
 		RequestRedraw();
+
 		if (change == .Appearance || change == .All)
 		{
 			if (let progress = control as ProgressBar)
 				progress.RestartMarquee(SDL.GetTicks64());
 		}
-		if (let editor = control as TextBoxBase)
+		if (let editor = (control as ITextEditorHost)?.Editor)
 		{
-			if (change == .Text || change == .Font || change == .Bounds || change == .Border || change == .Multiline || change == .All)
+			if (change == .Text || change == .Value || change == .Font || change == .Bounds || change == .Border || change == .Multiline || change == .All)
 				editor.InvalidateScroll();
-			if (IsFocused(editor) && (change == .Text || change == .Selection || change == .ReadOnly || change == .Multiline))
+			if (IsFocused(control) && (change == .Text || change == .Value || change == .Selection || change == .ReadOnly || change == .Multiline))
 			{
 				editor.RestartCaretBlink(SDL.GetTicks64());
 				if (change != .ReadOnly)
@@ -235,6 +257,9 @@ internal class SDLWindowSession : RefCounted
 		}
 		if (!control.IsEffectivelyVisible || !control.IsEffectivelyEnabled)
 		{
+			let popup = OpenPopup;
+			if (Control.IsAncestorOf(control, popup) && !DismissPopup(popup))
+				return;
 			if (Control.IsAncestorOf(control, mFocused))
 				Focus(null);
 			if (Control.IsAncestorOf(control, mCaptured))
@@ -268,7 +293,8 @@ internal class SDLWindowSession : RefCounted
 					SetFormLocation(control.Location);
 			}
 		}
-		if (change == .Scroll || change == .Bounds || change == .Visibility || change == .Enabled || change == .ZOrder)
+		if (change == .Scroll || change == .Bounds || change == .Visibility || change == .Enabled || change == .ZOrder ||
+			change == .CloseDropDown)
 			UpdateHover();
 	}
 
@@ -360,7 +386,7 @@ internal class SDLWindowSession : RefCounted
 		SDL.RaiseWindow(mWindow);
 	}
 
-	private void RequestRedraw()
+	internal void RequestRedraw()
 	{
 		if (mRedrawRequested)
 			return;

@@ -184,7 +184,7 @@ class MultilineTextBoxTests
 		Key(backend, .HOME); Test.Assert(editor.SelectionStart == 0);
 		Key(backend, .END); Test.Assert(editor.SelectionStart == 4);
 		let display = scope String(); backend.TextService.GetDisplayText(editor, display);
-		Test.Assert(display == "a  b" && backend.TextService.TextPosition(editor, 4).y == 0);
+		Test.Assert(display == "a  b" && backend.TextService.TextPosition(editor.Editor, 4).y == 0);
 	}
 
 	[Test]
@@ -225,18 +225,18 @@ class MultilineTextBoxTests
 		let display = scope String(); service.GetDisplayText(editor, display);
 		Test.Assert(display == "abc\ndef\n");
 		let lineHeight = service.LineHeight(editor);
-		Test.Assert(service.TextPosition(editor, 3).x == service.TextPosition(editor, 4).x);
-		Test.Assert(service.TextPosition(editor, 5) == .(0, lineHeight));
-		Test.Assert(service.TextPosition(editor, 10) == .(0, lineHeight * 2));
+		Test.Assert(service.TextPosition(editor.Editor, 3).x == service.TextPosition(editor.Editor, 4).x);
+		Test.Assert(service.TextPosition(editor.Editor, 5) == .(0, lineHeight));
+		Test.Assert(service.TextPosition(editor.Editor, 10) == .(0, lineHeight * 2));
 		let inset = SDLTextService.EditorTextInset - editor.BorderWidth;
-		Test.Assert(service.HitText(editor, inset, inset + lineHeight) == 5);
-		Test.Assert(service.HitText(editor, 1000, inset) == 3);
+		Test.Assert(service.HitText(editor.Editor, inset, inset + lineHeight) == 5);
+		Test.Assert(service.HitText(editor.Editor, 1000, inset) == 3);
 		editor.Select(10, 0); backend.[Friend]RenderIfNeeded(true);
-		Test.Assert(editor.ScrollY > 0);
+		Test.Assert(editor.Editor.ScrollY > 0);
 		let renderer = backend.GetSession(form).[Friend]mTextRenderer;
 		let multilineHeight = renderer.[Friend]mText[editor].Height;
 		editor.Multiline = false; backend.[Friend]RenderIfNeeded(true);
-		Test.Assert(editor.ScrollY == 0);
+		Test.Assert(editor.Editor.ScrollY == 0);
 		Test.Assert(renderer.[Friend]mText[editor].Height < multilineHeight);
 		service.GetDisplayText(editor, display); Test.Assert(display == "abc  def  ");
 		SDLTestInput.AssertNoGLError(form);

@@ -144,13 +144,13 @@ class TextChangeTests
 	private static void VerifyReplacement(ProbeEditor editor)
 	{
 		editor.Prepare("abcd", 1, 2);
-		editor.ReplaceSelection("X");
+		editor.Editor.ReplaceSelection("X");
 		editor.AssertChange("aXd", 2, 0);
 		editor.Prepare("aé😀z", 0, 5);
-		editor.ReplaceSelection("😀");
+		editor.Editor.ReplaceSelection("😀");
 		editor.AssertChange("😀", 2, 0);
 		editor.Prepare("aé😀z", 1, 3);
-		editor.ReplaceSelection("");
+		editor.Editor.ReplaceSelection("");
 		editor.AssertChange("az", 1, 0);
 	}
 
@@ -198,7 +198,7 @@ class TextChangeTests
 	{
 		editor.Prepare("abcd", 1, 2);
 		editor.TextChanged.Add(new (sender, args) => { ((TextBox)sender).Select(0, 1); });
-		editor.ReplaceSelection("X");
+		editor.Editor.ReplaceSelection("X");
 		Test.Assert(editor.Changes.Count == 1);
 		editor.Changes[0].AssertState("aXd", 2, 0);
 		let current = scope Snapshot(editor);
@@ -224,7 +224,7 @@ class TextChangeTests
 				target.Select(1, 0);
 			}
 		});
-		editor.ReplaceSelection("X");
+		editor.Editor.ReplaceSelection("X");
 		Test.Assert(editor.Changes.Count == 2);
 		editor.Changes[0].AssertState("aXd", 2, 0);
 		editor.Changes[1].AssertState("é", 0, 0);
@@ -242,7 +242,7 @@ class TextChangeTests
 	private static void VerifyIdenticalReplacement(ProbeEditor editor)
 	{
 		editor.Prepare("abcd", 1, 2);
-		editor.ReplaceSelection("bc");
+		editor.Editor.ReplaceSelection("bc");
 		editor.AssertChange("abcd", 3, 0);
 	}
 	[Test]

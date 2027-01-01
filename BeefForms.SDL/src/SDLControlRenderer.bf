@@ -85,8 +85,10 @@ internal class SDLControlRenderer
 		}
 		else if (let progress = control as ProgressBar)
 			PaintProgressBar(progress, bounds, clip, state.Ticks);
-		else if (let editor = control as TextBoxBase)
-			PaintEditor(editor, bounds, clip, state);
+		else if (let combo = control as ComboBox)
+			PaintCombo(combo, bounds, clip, state);
+		else if (let textBox = control as TextBoxBase)
+			PaintEditor(textBox.Editor, bounds, clip, state, textBox.BorderStyle != .None);
 		else if (control is GroupBox)
 		{
 			mCanvas.Border(.(bounds.X, bounds.Y + lineHeight / 2, bounds.Width, bounds.Height - lineHeight / 2), 0.7f, 0.7f, 0.72f);
@@ -205,12 +207,101 @@ internal class SDLControlRenderer
 		}
 	}
 
-	private void PaintEditor(TextBoxBase editor, Rectangle bounds, Rectangle parentClip, PaintState state)
+	private void PaintCombo(ComboBox combo, Rectangle bounds, Rectangle clip, PaintState state)
+	{
+		let size = combo.EditSize;
+		let field = Rectangle(bounds.X, bounds.Y, bounds.Width, size.height);
+		let edit = Rectangle(field.X, field.Y, size.width, size.height);
+
+		let enabled = combo.IsEffectivelyEnabled;
+		if (combo.DropDownStyle == .DropDownList)
+		{
+			let shade = enabled ? 1f : 0.94f;
+			mCanvas.Fill(edit, shade, shade, shade);
+			mCanvas.Clip(clip.Intersect(edit));
+			Text(combo, field.X + 4, field.Y + 4);
+		}
+		else
+			PaintEditor(combo.Editor, edit, clip, state, drawBorder: true);
+
+		mCanvas.Clip(clip);
+
+		if (combo.DropDownStyle != .Simple)
+		{
+			let button = Rectangle(edit.Right, field.Y, ComboBox.ArrowWidth, field.Height);
+			let shade = combo.IsPopupOpen ? 0.84f : (state.Hovered && enabled ? 0.9f : 0.95f);
+			mCanvas.Fill(button, shade, shade, shade);
+
+			const int32 arrowHeight = 4;
+			const int32 arrowWidth = arrowHeight * 2 - 1;
+			let x = button.X + (button.Width - arrowWidth) / 2;
+			let y = button.Y + (button.Height - arrowHeight) / 2;
+			for (int32 i < arrowHeight)
+				mCanvas.Fill(.(x + i, y + i, arrowWidth - i * 2, 1), 0.3f, 0.3f, 0.3f);
+		}
+
+		if (state.Focused)
+			mCanvas.Border(field, 0, 120f / 255, 215f / 255);
+		else
+			mCanvas.Border(field, ControlBorderShade, ControlBorderShade, ControlBorderShade);
+
+		if (combo.DropDownStyle == .Simple)
+			PaintComboList(combo, clip);
+	}
+
+	public void PaintComboList(ComboBox combo, Rectangle parentClip)
+	{
+		let bounds = combo.ListBounds;
+		let clip = bounds.Intersect(parentClip);
+		if (clip.Width < 1 || clip.Height < 1)
+			return;
+
+		mCanvas.Clip(clip);
+		mCanvas.Fill(bounds, 1, 1, 1);
+
+		let last = combo.LastTopIndex;
+		let width = Math.Max(0, bounds.Width - 2 - (last > 0 ? ComboBox.ScrollWidth : 0));
+		let height = combo.ItemHeight;
+		let enabled = combo.IsEffectivelyEnabled;
+		let selected = combo.IsPopupOpen ? combo.HighlightIndex : combo.SelectedIndex;
+
+		for (int row < combo.Items.Count - combo.TopIndex)
+		{
+			let y = bounds.Y + 1 + (int32)row * height;
+			if (y >= bounds.Bottom - 1)
+				break;
+
+			let item = Rectangle(bounds.X + 1, y, width, height);
+			mCanvas.Clip(clip.Intersect(item));
+
+			let index = combo.TopIndex + row;
+			let highlighted = index == selected;
+			if (highlighted)
+				mCanvas.Fill(item, 0, 120f / 255, 215f / 255);
+			let shade = highlighted ? 1f : (enabled ? 0f : 0.45f);
+			mText.Draw(combo.GetRowTexture(row), combo.Items.TextAt(index), combo, item.X + 3, y, shade);
+		}
+
+		mCanvas.Clip(clip);
+
+		if (last > 0)
+		{
+			let track = Rectangle(bounds.Right - ComboBox.ScrollWidth, bounds.Y + 1, ComboBox.ScrollWidth - 1, bounds.Height - 2);
+			let thumb = Math.Min(track.Height, Math.Max(8, (int32)(track.Height * combo.VisibleRows / combo.Items.Count)));
+			let offset = (int32)((track.Height - thumb) * combo.TopIndex / last);
+			mCanvas.Fill(track, 0.94f, 0.94f, 0.94f);
+			mCanvas.Fill(.(track.X + 2, track.Y + offset, track.Width - 4, thumb), 0.6f, 0.6f, 0.6f);
+		}
+
+		mCanvas.Border(bounds, 0.5f, 0.5f, 0.5f);
+	}
+
+	private void PaintEditor(TextEditor editor, Rectangle bounds, Rectangle parentClip, PaintState state, bool drawBorder)
 	{
 		const int32 textInset = SDLTextService.EditorTextInset;
 		let background = editor.ReadOnly ? 240f / 255 : 1f;
 		mCanvas.Fill(bounds, background, background, background);
-		if (editor.BorderStyle != .None)
+		if (drawBorder)
 		{
 			if (state.Focused)
 				mCanvas.Border(bounds, 0, 120f / 255, 215f / 255);
@@ -221,7 +312,7 @@ internal class SDLControlRenderer
 		mCanvas.Clip(clip);
 		if (state.Focused)
 		{
-			let lineHeight = mTextService.LineHeight(editor);
+			let lineHeight = mTextService.LineHeight(editor.Owner);
 			if (editor.SelectionByteLength > 0)
 			{
 				int start = editor.SelectionByteStart;
@@ -245,7 +336,7 @@ internal class SDLControlRenderer
 					1, lineHeight), 0.1f, 0.1f, 0.1f);
 			}
 		}
-		Text(editor, bounds.X + textInset - editor.ScrollX, bounds.Y + textInset - editor.ScrollY);
+		Text(editor.Owner, bounds.X + textInset - editor.ScrollX, bounds.Y + textInset - editor.ScrollY);
 	}
 
 	private void PaintLabel(Label label, Rectangle bounds)

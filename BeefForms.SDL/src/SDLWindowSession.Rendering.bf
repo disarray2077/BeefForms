@@ -77,6 +77,8 @@ extension SDLWindowSession
 		RenderControl(mForm, .(0, 0, size.width, size.height), .(0, 0, size.width, size.height), snapshot);
 		if (!IsCurrentWindow(snapshot))
 			return;
+		if (let popup = OpenPopup)
+			mControlRenderer?.PaintComboList(popup, .(0, 0, size.width, size.height));
 		if (capture)
 		{
 			mCanvas.Capture(mBackend.CapturePath);
@@ -107,13 +109,14 @@ extension SDLWindowSession
 		if (clip.Width == 0 || clip.Height == 0)
 			return;
 		let focused = IsFocused(control);
-		if (let editor = control as TextBoxBase)
+		if (let editor = (control as ITextEditorHost)?.Editor)
 		{
 			if (editor.NeedsScrollPreparation)
 			{
 				let text = mBackend.TextService;
-				editor.PrepareScroll(text.TextPosition(editor, editor.Caret), text.LineHeight(editor), .(bounds.Width, bounds.Height),
-					text.MeasureEditorContent(editor), SDLTextService.EditorScrollMargin, focused);
+				let size = (control as ComboBox)?.EditSize ?? control.Size;
+				editor.PrepareScroll(text.TextPosition(editor, editor.Caret), text.LineHeight(control),
+					size, text.MeasureEditorContent(editor), SDLTextService.EditorScrollMargin, focused);
 			}
 			if (focused && !editor.ReadOnly)
 				mNextAnimationTick = Math.Min(mNextAnimationTick, editor.GetNextCaretTick(mFrameTicks));

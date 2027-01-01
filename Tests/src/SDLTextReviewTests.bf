@@ -45,7 +45,7 @@ class SDLTextReviewTests
 				let fullWidth = service.Measure(editor, sample);
 				for (int32 x = -2; x <= fullWidth + 2; x++)
 				{
-					Test.Assert(service.HitText(editor, x + 4 - editor.BorderWidth, 4 - editor.BorderWidth) == ReferenceHit(service, editor, x));
+					Test.Assert(service.HitText(editor.Editor, x + 4 - editor.BorderWidth, 4 - editor.BorderWidth) == ReferenceHit(service, editor, x));
 					label.Size = .(x + service.LabelPadding(label) * 2, 100);
 					let expected = scope String(sample);
 					if (fullWidth > x)
@@ -67,11 +67,11 @@ class SDLTextReviewTests
 		}
 		editor.Multiline = true;
 		editor.Text = "first\n\u{E9}\u{1F600} last\n";
-		editor.SetScrollOffset(.(7, service.LineHeight(editor)));
+		editor.Editor.SetScrollOffset(.(7, service.LineHeight(editor)));
 		let lineEnd = editor.Text.IndexOf('\n', 6);
-		Test.Assert(service.HitText(editor, -100, 4 - editor.BorderWidth) == 6);
-		Test.Assert(service.HitText(editor, 1000, 4 - editor.BorderWidth) == lineEnd);
-		Test.Assert(service.HitText(editor, 0, 1000) == editor.Text.Length);
+		Test.Assert(service.HitText(editor.Editor, -100, 4 - editor.BorderWidth) == 6);
+		Test.Assert(service.HitText(editor.Editor, 1000, 4 - editor.BorderWidth) == lineEnd);
+		Test.Assert(service.HitText(editor.Editor, 0, 1000) == editor.Text.Length);
 	}
 
 	[Test]
@@ -85,7 +85,7 @@ class SDLTextReviewTests
 		editor.Text = text; label.Text = text;
 		let width = service.Measure(editor, text);
 		label.Size = .(width - 100, 100);
-		Test.Assert(service.HitText(editor, width + 4 - editor.BorderWidth, 4 - editor.BorderWidth) == text.Length);
+		Test.Assert(service.HitText(editor.Editor, width + 4 - editor.BorderWidth, 4 - editor.BorderWidth) == text.Length);
 		let display = scope String(); service.GetDisplayText(label, display);
 		Test.Assert(display.EndsWith("...") && display.Length < text.Length && display.Length > text.Length / 2);
 	}

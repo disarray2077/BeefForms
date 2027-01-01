@@ -112,9 +112,11 @@ class InputCompatibilityTests
 		form.ClientSize = .(240, 320);
 		let editor = new TextBox();
 		form.Controls.Add(editor);
+		let combo = new ComboBox();
+		combo.DropDownStyle = .DropDownList;
 		let button = new Button();
 		let targets = scope Control[](button, new TextBox(), new CheckBox(), new RadioButton(),
-			new Control(), new Panel(), new Label());
+			combo, new Control(), new Panel(), new Label());
 		int32 y = 36;
 		for (let target in targets)
 		{

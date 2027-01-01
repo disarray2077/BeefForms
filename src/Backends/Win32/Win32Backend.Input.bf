@@ -11,7 +11,11 @@ namespace BeefForms.Backends;
 extension Win32Backend
 {
 	public override bool IsFocused(Control control)
-		=> Win32.GetFocus() == control.GetHandle();
+	{
+		let focused = Win32.GetFocus();
+		return focused == control.GetHandle() || (control is ComboBox && focused != null && Win32.GetParent(focused) == control.GetHandle());
+	}
+
 	public override bool HasCapture(Control control)
 		=> Win32.GetCapture() == control.GetHandle();
 
@@ -136,6 +140,8 @@ extension Win32Backend
 			if (notification == Win32.BN_CLICKED)
 				button.PerformClick();
 		}
+		if (let combo = control as ComboBox)
+			HandleComboCommand(combo, notification);
 		if (control is TextBoxBase && notification == Win32.EN_CHANGE)
 			NotifyNativeText(control);
 	}
@@ -161,6 +167,16 @@ extension Win32Backend
 			FocusControl(next);
 	}
 
+	private void NotifyFocus(Control control, bool focused)
+	{
+		if (!focused)
+		{
+			mHighSurrogate = 0;
+			mSurrogateControl = null;
+		}
+		control.NotifyFocus(focused);
+	}
+
 	private bool DispatchNativeInput(Control control, uint32 message, uint32* wParam, int32* lParam)
 	{
 		let window = control.GetHandle();
@@ -170,16 +186,17 @@ extension Win32Backend
 		switch (message)
 		{
 		case Win32.WM_SETFOCUS, Win32.WM_KILLFOCUS:
+			if (control is ComboBox)
+			{
+				// Focus can move to the edit child without leaving the ComboBox.
+				// HandleComboCommand uses CBN_SETFOCUS and CBN_KILLFOCUS for the whole control.
+				return false;
+			}
 			let focused = message == Win32.WM_SETFOCUS;
 			if (control is Button)
 				Win32.SendMessage(control.GetHandle(), Win32.BM_SETSTYLE,
 					(uint*)(void*)(focused ? Win32.BS_DEFPUSHBUTTON : Win32.BS_PUSHBUTTON), (int*)(void*)1);
-			if (!focused)
-			{
-				mHighSurrogate = 0;
-				mSurrogateControl = null;
-			}
-			control.NotifyFocus(focused);
+			NotifyFocus(control, focused);
 		case Win32.WM_KEYDOWN, Win32.WM_SYSKEYDOWN, Win32.WM_KEYUP, Win32.WM_SYSKEYUP:
 			let down = message == Win32.WM_KEYDOWN || message == Win32.WM_SYSKEYDOWN;
 			let args = scope KeyEventArgs((Keys)(uint)(void*)wParam | KeyboardModifiers());

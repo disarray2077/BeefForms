@@ -1,4 +1,3 @@
-using System.Text;
 using BeefForms.Backends;
 
 using internal System.Windows.Forms;
@@ -6,8 +5,9 @@ using internal BeefForms.Backends;
 
 namespace System.Windows.Forms;
 
-public class TextBoxBase : Control
+public class TextBoxBase : Control, ITextEditorHost
 {
+	internal readonly append TextEditor Editor = .(this);
 	private bool mMultiline;
 	private int32 mRequestedHeight;
 	public ref Event<EventHandler> MultilineChanged { get; set; } ~ _.Dispose();
@@ -96,10 +96,11 @@ public class TextBoxBase : Control
 			UpdateBackend(.ReadOnly);
 		}
 	}
+
 	/// Selection positions and lengths use UTF-16 code units.
 	public int SelectionStart
 	{
-		get => TextEncodingHelper.ToUtf16Offset(Text, SelectionByteStart);
+		get => Editor.SelectionStart;
 		set
 		{
 			if (value < 0)
@@ -109,7 +110,7 @@ public class TextBoxBase : Control
 	}
 	public int SelectionLength
 	{
-		get => TextEncodingHelper.ToUtf16Offset(Text, SelectionByteStart + SelectionByteLength) - SelectionStart;
+		get => Editor.SelectionLength;
 		set
 		{
 			if (value < 0)
@@ -117,14 +118,6 @@ public class TextBoxBase : Control
 			Select(SelectionStart, value);
 		}
 	}
-	internal int SelectionByteStart => Math.Min(mCaret, mAnchor);
-	internal int SelectionByteLength => Math.Abs(mCaret - mAnchor);
-	internal int Caret => mCaret;
-	internal int SelectionAnchor => mAnchor;
-	private int mCaret;
-	private int mAnchor;
-	private int mCachedAnchorUtf16;
-	private int mCachedCaretUtf16;
 	internal bool UpdatingText { get; private set; }
 
 	public override StringView Text
@@ -132,28 +125,34 @@ public class TextBoxBase : Control
 		get => base.Text;
 		set
 		{
-			let text = value;
-			if (Text == text)
+			if (!SetTextValue(value))
 				return;
-			// Created WinForms editors reset selection; unrealized editors retain UTF-16 positions.
-			let anchor = IsHandleCreated ? 0 : TextEncodingHelper.ToUtf8Offset(text, mCachedAnchorUtf16);
-			let caret = IsHandleCreated ? 0 : TextEncodingHelper.ToUtf8Offset(text, mCachedCaretUtf16);
-			CommitText(text, anchor, caret, preserveSelection: !IsHandleCreated);
+			if (IsHandleCreated)
+				Editor.SetSelectionBytes(0, 0, Text);
+			else
+				Editor.RestoreSelection();
+			PublishEdit(changed: true, forceNotification: false);
 		}
 	}
 
-	private void CommitText(StringView text, int anchor, int caret, bool forceNotification = false, bool preserveSelection = false)
+	TextEditor ITextEditorHost.Editor => Editor;
+	StringView ITextEditorHost.LineBreak => LineBreak;
+
+	void ITextEditorHost.CommitEdit(StringView text, int caret, bool userInput)
 	{
 		let changed = SetTextValue(text);
-		mAnchor = TextEncodingHelper.CharacterBoundary(Text, anchor);
-		mCaret = TextEncodingHelper.CharacterBoundary(Text, caret);
-		if (!preserveSelection)
-			CacheSelection();
+		Editor.SetSelectionBytes(caret, caret, Text);
+		PublishEdit(changed, userInput);
+	}
+
+	private void PublishEdit(bool changed, bool forceNotification)
+	{
 		UpdatingText = true;
 		if (changed)
 			UpdateBackend(.Text);
 		UpdateBackend(.Selection);
 		UpdatingText = false;
+
 		// No selection writes after notification: reentrant handlers own their final state.
 		if (changed || forceNotification)
 			NotifyTextChanged();
@@ -162,78 +161,18 @@ public class TextBoxBase : Control
 	/// Selects text by UTF-16 indices; positions inside surrogate pairs snap to the character's start.
 	public void Select(int start, int length)
 	{
-		let textLength = UTF16.GetEncodedLen(Text);
-		let position = Math.Clamp(start, 0, textLength);
-		mAnchor = TextEncodingHelper.ToUtf8Offset(Text, position);
-		mCaret = TextEncodingHelper.ToUtf8Offset(Text, position + Math.Clamp(length, -position, textLength - position));
-		CacheSelection();
-		UpdateBackend(.Selection);
+		Editor.Select(start, length);
 	}
 
 	public void SelectAll()
 	{
-		Select(0, UTF16.GetEncodedLen(Text));
-	}
-
-	internal void SetCaret(int position, bool extend)
-	{
-		mCaret = TextEncodingHelper.CharacterBoundary(Text, position);
-		if (!extend)
-			mAnchor = mCaret;
-		CacheSelection();
-		UpdateBackend(.Selection);
-	}
-
-	internal void NotifySelection(int anchor, int caret, StringView text)
-	{
-		mAnchor = anchor;
-		mCaret = caret;
-		CacheSelection(text);
-	}
-
-	private void CacheSelection()
-	{
-		CacheSelection(Text);
-	}
-
-	private void CacheSelection(StringView text)
-	{
-		mCachedAnchorUtf16 = TextEncodingHelper.ToUtf16Offset(text, mAnchor);
-		mCachedCaretUtf16 = TextEncodingHelper.ToUtf16Offset(text, mCaret);
+		Editor.SelectAll();
 	}
 
 	protected internal override void CreateHandle()
 	{
 		base.CreateHandle();
 		if (IsHandleCreated)
-			CacheSelection();
-	}
-
-	internal void ReplaceSelection(StringView value)
-	{
-		if (ReadOnly)
-			return;
-		let start = SelectionByteStart;
-		let text = scope String();
-		text.Append(Text, 0, start);
-		text.Append(value);
-		text.Append(Text, start + SelectionByteLength);
-		let caret = start + value.Length;
-		CommitText(text, caret, caret, true);
-	}
-
-	internal void DeleteText(bool backward)
-	{
-		if (ReadOnly)
-			return;
-		if (SelectionByteLength == 0)
-		{
-			let adjacent = TextEncodingHelper.AdjacentPosition(Text, mCaret, !backward, Multiline);
-			if (adjacent == mCaret)
-				return;
-			mAnchor = mCaret;
-			mCaret = adjacent;
-		}
-		ReplaceSelection("");
+			Editor.CacheSelection(Text);
 	}
 }

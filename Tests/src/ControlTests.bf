@@ -61,15 +61,15 @@ class ControlTests
 	{
 		let editor = scope TextBox();
 		editor.Text = "café";
-		editor.SetCaret(editor.Text.Length, false);
-		editor.DeleteText(true);
+		editor.Editor.SetCaret(editor.Text.Length, false);
+		editor.Editor.DeleteText(true);
 		Test.Assert(editor.Text == "caf");
 		editor.Select(0, 3);
-		editor.ReplaceSelection("hello");
-		Test.Assert(editor.Text == "hello" && editor.Caret == 5);
+		editor.Editor.ReplaceSelection("hello");
+		Test.Assert(editor.Text == "hello" && editor.Editor.Caret == 5);
 		editor.ReadOnly = true;
 		editor.SelectAll();
-		editor.ReplaceSelection("changed");
+		editor.Editor.ReplaceSelection("changed");
 		Test.Assert(editor.Text == "hello");
 	}
 
@@ -109,18 +109,18 @@ class ControlTests
 		editor.SelectionStart = 1;
 		editor.SelectionLength = 3;
 		Test.Assert(editor.SelectionStart == 1 && editor.SelectionLength == 3);
-		editor.ReplaceSelection("x");
+		editor.Editor.ReplaceSelection("x");
 		Test.Assert(editor.Text == "axz");
 		editor.Text = "aé😀z";
 		editor.Select(3, 0);
 		Test.Assert(editor.SelectionStart == 2 && editor.SelectionLength == 0);
 		editor.Select(2, 2);
-		editor.ReplaceSelection("x");
+		editor.Editor.ReplaceSelection("x");
 		Test.Assert(editor.Text == "aéxz");
-		editor.SetCaret(3, false);
+		editor.Editor.SetCaret(3, false);
 		editor.Text = "éé";
 		Test.Assert(editor.SelectionStart == 2); // Preserve UTF-16 position, not the old UTF-8 byte offset.
-		editor.DeleteText(true);
+		editor.Editor.DeleteText(true);
 		Test.Assert(editor.Text == "é");
 		editor.SelectionStart = int.MaxValue;
 		editor.SelectionLength = int.MaxValue;
@@ -134,7 +134,7 @@ class ControlTests
 		editor.Text = "aéb";
 		editor.SelectionStart = 2;
 		editor.SelectionLength = 0;
-		editor.ReplaceSelection("x");
+		editor.Editor.ReplaceSelection("x");
 		Test.Assert(editor.Text == "aéxb" && editor.SelectionStart == 3);
 	}
 

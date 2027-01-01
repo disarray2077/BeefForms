@@ -11,7 +11,7 @@ namespace BeefForms.Backends;
 
 internal class SDLTextRenderer
 {
-	private class TextTexture
+	public class TextTexture
 	{
 		public SDLCanvas.Texture Image ~ delete _;
 		public int32 Width, Height, FontKey, LayoutWidth;
@@ -36,28 +36,31 @@ internal class SDLTextRenderer
 		if (mText.GetAndRemove(control) case .Ok(let texture))
 			delete texture.value;
 	}
-	
+
 	private TextTexture GetText(Control control, Control appearance = null)
 	{
-		var appearance;
-		appearance ??= control;
 		TextTexture texture;
 		if (!mText.TryGetValue(control, out texture))
 		{
 			texture = new .();
 			mText.Add(control, texture);
 		}
+		return PrepareTexture(texture, control.Text, appearance ?? control, control);
+	}
+
+	private TextTexture PrepareTexture(TextTexture texture, StringView content, Control appearance, Control source = null)
+	{
 		let key = SDLTextService.FontKey(appearance);
 		let layoutWidth = mTextService.LayoutWidth(appearance);
 		let alignment = SDLTextService.Alignment(appearance);
 		let ellipsis = SDLTextService.HasEllipsis(appearance);
-		let multiline = (control as TextBoxBase)?.Multiline == true;
+		let multiline = (source as ITextEditorHost)?.Multiline == true;
 		let rasterScale = mCanvas.Metrics.RasterScale;
-		if (texture.Text == control.Text && texture.FontKey == key && texture.LayoutWidth == layoutWidth && texture.Alignment == alignment && texture.Ellipsis == ellipsis && texture.Multiline == multiline && texture.RasterScale == rasterScale)
+		if (texture.Text == content && texture.FontKey == key && texture.LayoutWidth == layoutWidth && texture.Alignment == alignment && texture.Ellipsis == ellipsis && texture.Multiline == multiline && texture.RasterScale == rasterScale)
 			return texture;
 		delete texture.Image;
 		texture.Image = null;
-		texture.Text.Set(control.Text);
+		texture.Text.Set(content);
 		texture.FontKey = key;
 		texture.LayoutWidth = layoutWidth;
 		texture.Alignment = alignment;
@@ -67,11 +70,14 @@ internal class SDLTextRenderer
 		texture.Width = 0;
 		texture.Height = 0;
 
-		if (control.Text.IsEmpty)
+		if (content.IsEmpty)
 			return texture;
 
 		let displayText = scope String();
-		mTextService.GetDisplayText(control, displayText);
+		if (source == null)
+			displayText.Set(content);
+		else
+			mTextService.GetDisplayText(source, displayText);
 
 		let lines = scope List<SDLTextService.TextLine>();
 		let size = mTextService.LayoutText(appearance, displayText, rasterScale == 1 ? null : lines);
@@ -134,7 +140,16 @@ internal class SDLTextRenderer
 
 	public void Draw(Control control, int x, int y, float shade, Control appearance = null)
 	{
-		let texture = GetText(control, appearance ?? control);
+		DrawTexture(GetText(control, appearance), x, y, shade);
+	}
+
+	public void Draw(TextTexture cache, StringView text, Control appearance, int x, int y, float shade)
+	{
+		DrawTexture(PrepareTexture(cache, text, appearance), x, y, shade);
+	}
+
+	private void DrawTexture(TextTexture texture, int x, int y, float shade)
+	{
 		if (texture.Image == null)
 			return;
 		mCanvas.Image(.((.)x, (.)y, texture.Width, texture.Height), texture.Image, shade);

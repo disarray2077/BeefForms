@@ -75,6 +75,33 @@ static class SDLTestInput
 		SDL.PushEvent(ref input);
 	}
 
+	public static void MouseMove(SDLBackend backend, Form form, int32 x, int32 y)
+	{
+		SDL.Event input = .();
+		input.type = .MouseMotion;
+		input.motion.x = x;
+		input.motion.y = y;
+		SetWindow(ref input, form);
+		backend.[Friend]ProcessEvent(ref input);
+	}
+
+	public static void Wheel(SDLBackend backend, Form form, int32 x, int32 y, int32 rows)
+	{
+		SDL.Event input = .();
+		input.type = .MouseWheel;
+		input.wheel.mouseX = x;
+		input.wheel.mouseY = y;
+		input.wheel.y = rows;
+		SetWindow(ref input, form);
+		backend.[Friend]ProcessEvent(ref input);
+	}
+
+	public static void ShowAndActivate(SDLBackend backend, Form form)
+	{
+		form.Show();
+		Activate(backend);
+	}
+
 	public static void Activate(SDLBackend backend)
 	{
 		backend.[Friend]RenderIfNeeded();

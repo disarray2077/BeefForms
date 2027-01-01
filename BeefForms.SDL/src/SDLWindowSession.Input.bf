@@ -33,7 +33,7 @@ extension SDLWindowSession
 
 	private void PrepareEditorFocus()
 	{
-		if (let editor = mFocused as TextBoxBase)
+		if (let editor = (mFocused as ITextEditorHost)?.Editor)
 		{
 			editor.RestartCaretBlink(SDL.GetTicks64());
 			editor.RequestCaretReveal();
@@ -82,16 +82,22 @@ extension SDLWindowSession
 #endif
 		if (mFocused == control)
 			return;
+
 		let snapshot = mWindowGeneration;
 		mFocusGeneration.Advance();
 		let transition = mFocusGeneration;
 		let previous = mFocused;
-		// Clear first: closing from LostFocus must not notify this control recursively.
+		let popup = OpenPopup;
+
+		// Clear first so callbacks cannot recursively notify the same control of focus loss.
 		mFocused = null;
+		if (!DismissPopup(popup, transition))
+			return;
 		if (mActive)
 			previous?.NotifyFocus(false);
 		if (!mWindowGeneration.IsCurrent(snapshot) || !mFocusGeneration.IsCurrent(transition))
 			return;
+
 		if (control != null && (!IsCurrentControl(control, snapshot) || !control.CanSelect))
 			return;
 		mFocused = control;
@@ -120,6 +126,8 @@ extension SDLWindowSession
 	{
 		if (!active)
 		{
+			if (!DismissPopup(OpenPopup))
+				return;
 			mSuppressTextInput = false;
 			EndPress();
 			if (mCaptured != null)
@@ -137,11 +145,12 @@ extension SDLWindowSession
 
 	private void UpdateTextInput()
 	{
-		if (mActive && mFocused is TextBoxBase)
+		if (mActive && mFocused is ITextEditorHost)
 		{
 			SDL.StartTextInput();
 			let point = mFocused.LocalToRootPoint(.(0, 0));
-			SDL.Rect input = .(point.x, point.y, mFocused.Size.width, mFocused.Size.height);
+			let size = (mFocused as ComboBox)?.EditSize ?? mFocused.Size;
+			SDL.Rect input = .(point.x, point.y, size.width, size.height);
 			SDL.SetTextInputRect(&input);
 		}
 		else if (SDL.GetKeyboardFocus() == mWindow || SDL.GetKeyboardFocus() == null)
@@ -160,7 +169,19 @@ extension SDLWindowSession
 
 	private void UpdateHover()
 	{
-		Hover(mPointerInside && mForm != null ? HitTest(mForm, mPointerPosition.x, mPointerPosition.y) : null);
+		if (!mPointerInside || mForm == null)
+		{
+			Hover(null);
+			return;
+		}
+
+		var target = HitTestPopup(mPointerPosition);
+		if (target == null)
+		{
+			target = HitTest(mForm, mPointerPosition.x, mPointerPosition.y);
+		}
+
+		Hover(target);
 	}
 
 	private void UpdateHover(int32 x, int32 y)
@@ -245,21 +266,31 @@ extension SDLWindowSession
 				let point = target.RootToLocalPoint(.(input.motion.x, input.motion.y));
 				let args = scope MouseEventArgs(.None, 0, point.x, point.y);
 				target.DispatchInput(.MouseMove, args);
-				if (!IsCurrentControl(target, snapshot, handleSnapshot))
+				if (args.Handled || !IsCurrentControl(target, snapshot, handleSnapshot))
 					break;
-				if (!args.Handled)
+				target.OnMouseMove_SDL(args, mPointerPosition);
+				if (args.Handled || !IsCurrentControl(target, snapshot, handleSnapshot))
+					break;
+
+				if (let editor = (mPressed as ITextEditorHost)?.Editor)
 				{
-					if (let editor = mPressed as TextBoxBase)
-					{
-						let position = editor.RootToLocalPoint(.(input.motion.x, input.motion.y));
-						editor.SetCaret(mBackend.TextService.HitText(editor, position.x, position.y), true);
-					}
+					let position = mPressed.RootToLocalPoint(.(input.motion.x, input.motion.y));
+					editor.SetCaret(mBackend.TextService.HitText(editor, position.x, position.y), true);
 				}
 			}
 		case .MouseButtonDown:
 			UpdateHover(input.button.x, input.button.y);
 			if (!IsCurrentWindow(snapshot))
 				break;
+			let popup = OpenPopup;
+			if (popup != null && popup != mHovered)
+			{
+				if (!DismissPopup(popup))
+					break;
+				UpdateHover();
+				if (!IsCurrentWindow(snapshot))
+					break;
+			}
 			let target = mCaptured ?? mHovered;
 			if (target == null)
 				break;
@@ -268,7 +299,7 @@ extension SDLWindowSession
 			let point = target.RootToLocalPoint(.(input.button.x, input.button.y));
 
 			let args = scope MouseEventArgs(MouseButton(input.button.button), input.button.clicks, point.x, point.y);
-			if (args.Button == .Left && target != mForm && target.CanSelect)
+			if (args.Button == .Left && target != mForm && target.CanSelect && HitTestPopup(mPointerPosition) != target)
 			{
 				Focus(target);
 				if (!IsCurrentInputTarget(target, snapshot, handleSnapshot))
@@ -299,7 +330,11 @@ extension SDLWindowSession
 					mBackend.SetCapture(target, true);
 					mAutomaticCapture = true;
 				}
-				if (let editor = target as TextBoxBase)
+
+				target.OnMouseDown_SDL(args, mPointerPosition);
+				if (args.Handled || !IsCurrentInputTarget(target, snapshot, handleSnapshot))
+					break;
+				if (let editor = (target as ITextEditorHost)?.Editor)
 				{
 					if (args.Clicks >= 2)
 						editor.SelectAll();
@@ -343,7 +378,7 @@ extension SDLWindowSession
 				let point = target.RootToLocalPoint(.(x, y));
 				let direction = input.wheel.direction == 1 ? -120 : 120;
 				let args = scope MouseEventArgs(.None, 0, point.x, point.y, (int32)(input.wheel.y * direction), (int32)(input.wheel.x * direction));
-				target.DispatchMouseWheel(args);
+				target.OnMouseWheel_SDL(args);
 			}
 		case .TextInput:
 			if (!mActive || mSuppressTextInput)
@@ -357,11 +392,10 @@ extension SDLWindowSession
 			target.FilterTextInput(text, accepted);
 			if (!IsCurrentInputTarget(target, snapshot, handleSnapshot))
 				break;
-			if (let editor = target as TextBoxBase)
-			{
-				if (!accepted.IsEmpty)
-					editor.ReplaceSelection(accepted);
-			}
+			if (accepted.IsEmpty)
+				break;
+
+			target.OnTextInput_SDL(accepted);
 		case .KeyDown:
 			if (!mActive)
 				break;
@@ -387,7 +421,7 @@ extension SDLWindowSession
 				break;
 			mSuppressTextInput = args.SuppressKeyPress;
 			if (focused != null && !args.Handled && !args.SuppressKeyPress && focused.IsCurrentInputTarget(handleSnapshot))
-				DefaultKeyDown(focused, input.key, args);
+				DefaultKeyDown(focused, args, input.key.isRepeat != 0);
 		case .KeyUp:
 			if (!mActive)
 				break;
@@ -460,98 +494,95 @@ extension SDLWindowSession
 		return result;
 	}
 
-	private void DefaultKeyDown(Control target, SDL.KeyboardEvent key, KeyEventArgs args)
+	private void DefaultKeyDown(Control target, KeyEventArgs args, bool isRepeat)
 	{
-		let shift = (key.keysym.mod & .SHIFT) != 0;
-		let ctrl = (key.keysym.mod & .CTRL) != 0;
-		let symbol = key.keysym.sym;
-		let windowSnapshot = mWindowGeneration;
-		let targetSnapshot = target.HandleGeneration;
-		target.OnKeyDown_SDL(args, key.isRepeat != 0);
-		if (args.Handled || !IsCurrentControl(target, windowSnapshot, targetSnapshot))
+		let snapshot = mWindowGeneration;
+		let handleSnapshot = target.HandleGeneration;
+
+		target.OnKeyDown_SDL(args, isRepeat);
+		if (args.Handled || !IsCurrentControl(target, snapshot, handleSnapshot))
 			return;
 
-		let editor = target as TextBoxBase;
+		let editor = (target as ITextEditorHost)?.Editor;
 		if (editor == null)
 			return;
-		if (ctrl)
+
+		if (args.Control)
 		{
-			switch (symbol)
-			{
-			case .A:
-				editor.SelectAll();
-			case .HOME:
-				editor.SetCaret(0, shift);
-			case .END:
-				editor.SetCaret(editor.Text.Length, shift);
-			case .C, .X:
-				if (editor.SelectionByteLength > 0)
-				{
-					let text = scope String(editor.Text, editor.SelectionByteStart, editor.SelectionByteLength);
-					SDL.SetClipboardText(text);
-					if (symbol == .X)
-						editor.ReplaceSelection("");
-				}
-			case .V:
-				let clipboard = SDL.GetClipboardText();
-				if (clipboard != null)
-				{
-					let text = scope String(clipboard);
-					SDL.free(clipboard);
-					if (!editor.Multiline)
-					{
-						text.Replace("\n", "");
-						text.Replace("\r", "");
-					}
-					editor.ReplaceSelection(text);
-				}
-			default:
-			}
+			HandleShortcut(editor, args);
 			return;
 		}
-		switch (symbol)
+
+		switch (args.KeyCode)
 		{
-		case .BACKSPACE:
-			let snapshot = mWindowGeneration;
-			let handleSnapshot = editor.HandleGeneration;
-			let press = scope KeyPressEventArgs('\b');
-			editor.DispatchInput(.KeyPress, press);
-			if (!IsCurrentControl(editor, snapshot, handleSnapshot) || press.Handled)
-				return;
-			if (press.KeyChar == '\b')
-				editor.DeleteText(true);
-			else if (press.KeyChar >= ' ')
-				editor.ReplaceSelection(scope String()..Append(press.KeyChar));
-		case .DELETE:
-			editor.DeleteText(false);
-		case .LEFT, .RIGHT:
-			let forward = symbol == .RIGHT;
-			let position = !shift && editor.SelectionByteLength > 0
-				? editor.SelectionByteStart + (forward ? editor.SelectionByteLength : 0)
-				: TextEncodingHelper.AdjacentPosition(editor.Text, editor.Caret, forward, editor.Multiline);
-			editor.SetCaret(position, shift);
-		case .HOME, .END:
-			editor.SetCaret(symbol == .HOME
-				? (editor.Multiline ? editor.Text.LineStart(editor.Caret) : 0)
-				: (editor.Multiline ? editor.Text.LineEnd(editor.Caret) : editor.Text.Length), shift);
-		case .UP, .DOWN:
-			if (!editor.Multiline)
-				return;
-			let position = mBackend.TextService.TextPosition(editor, editor.Caret);
-			let delta = symbol == .DOWN ? 1 : -1;
-			editor.SetCaret(mBackend.TextService.HitText(editor, position.x + SDLTextService.EditorTextInset - editor.BorderWidth - editor.ScrollX,
-				position.y + delta * mBackend.TextService.LineHeight(editor) + SDLTextService.EditorTextInset - editor.BorderWidth - editor.ScrollY), shift);
-		case .RETURN:
-			let snapshot = mWindowGeneration;
-			let handleSnapshot = editor.HandleGeneration;
-			let press = scope KeyPressEventArgs('\r');
-			editor.DispatchInput(.KeyPress, press);
-			if (!IsCurrentControl(editor, snapshot, handleSnapshot) || press.Handled)
+		case .Back, .Enter:
+			let press = scope KeyPressEventArgs(args.KeyCode == .Back ? '\b' : '\r');
+			target.DispatchInput(.KeyPress, press);
+			if (!IsCurrentControl(target, snapshot, handleSnapshot) || press.Handled)
 				return;
 			if (press.KeyChar >= ' ')
 				editor.ReplaceSelection(scope String()..Append(press.KeyChar));
-			else if (editor.Multiline && (press.KeyChar == '\r' || press.KeyChar == '\n'))
+			else if (args.KeyCode == .Back && press.KeyChar == '\b')
+				editor.DeleteText(true);
+			else if (args.KeyCode == .Enter && editor.Multiline && (press.KeyChar == '\r' || press.KeyChar == '\n'))
 				editor.ReplaceSelection(editor.LineBreak);
+		case .Delete:
+			editor.DeleteText(false);
+		default:
+			HandleNavigation(editor, args);
+		}
+	}
+
+	private static void HandleShortcut(TextEditor editor, KeyEventArgs args)
+	{
+		switch (args.KeyCode)
+		{
+		case .A:
+			editor.SelectAll();
+		case .Home:
+			editor.SetCaret(0, args.Shift);
+		case .End:
+			editor.SetCaret(editor.Text.Length, args.Shift);
+		case .C, .X:
+			if (editor.SelectionByteLength == 0)
+				return;
+			let selection = scope String(editor.SelectedText);
+			SDL.SetClipboardText(selection);
+			if (args.KeyCode == .X)
+				editor.ReplaceSelection("");
+		case .V:
+			let clipboard = SDL.GetClipboardText();
+			if (clipboard == null)
+				return;
+			let text = scope String(clipboard);
+			SDL.free(clipboard);
+			if (!editor.Multiline)
+			{
+				text.Replace("\n", "");
+				text.Replace("\r", "");
+			}
+			editor.ReplaceSelection(text);
+		default:
+		}
+	}
+
+	private void HandleNavigation(TextEditor editor, KeyEventArgs args)
+	{
+		switch (args.KeyCode)
+		{
+		case .Left, .Right:
+			editor.MoveCaret(args.KeyCode == .Right, args.Shift);
+		case .Home, .End:
+			editor.MoveToLineBoundary(args.KeyCode == .End, args.Shift);
+		case .Up, .Down:
+			if (!editor.Multiline)
+				return;
+			let text = mBackend.TextService;
+			let position = text.TextPosition(editor, editor.Caret);
+			let delta = args.KeyCode == .Down ? 1 : -1;
+			let inset = SDLTextService.EditorTextInset - editor.Owner.BorderWidth;
+			editor.SetCaret(text.HitText(editor, position.x + inset - editor.ScrollX,
+				position.y + delta * text.LineHeight(editor.Owner) + inset - editor.ScrollY), args.Shift);
 		default:
 		}
 	}

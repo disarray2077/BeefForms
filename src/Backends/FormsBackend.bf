@@ -45,6 +45,8 @@ internal abstract class FormsBackend
 	public abstract int32 GetTextBoxHeight(TextBoxBase editor);
 	public abstract int32 GetFontHeight(Control control);
 
+	public abstract bool TryOpenComboDropDown(ComboBox combo);
+
 	public virtual Rectangle GetTabDisplayRectangle(TabControl tabs)
 	{
 		let height = GetFontHeight(tabs) + tabs.Padding.y * 2 + 4;

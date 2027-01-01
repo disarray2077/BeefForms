@@ -57,7 +57,7 @@ class Win32SelectionTests
 		Win32.SendMessage(editor.Handle, Win32.WM_LBUTTONDOWN, (uint*)(void*)1, end);
 		Win32.SendMessage(editor.Handle, Win32.WM_MOUSEMOVE, (uint*)(void*)1, start);
 		Win32.SendMessage(editor.Handle, Win32.WM_LBUTTONUP, null, start);
-		Test.Assert(editor.Caret == 1 && editor.SelectionAnchor == 7);
+		Test.Assert(editor.Editor.Caret == 1 && editor.Editor.SelectionAnchor == 7);
 	}
 
 	[Test]

@@ -76,15 +76,37 @@ extension Win32Backend
 		if (control is TextBoxBase && ((TextBoxBase)control).UpdatingText)
 			return;
 		let length = Win32.GetWindowTextLength(control.GetHandle());
-		let buffer = scope char16[length + 1] (?);
+		let buffer = new:ScopedAlloc! char16[length + 1] (?);
 		let copied = Win32.GetWindowText(control.GetHandle(), buffer.Ptr, (int32)buffer.Count);
-		let text = scope String(Span<char16>(buffer.Ptr, copied));
+		let units = Span<char16>(buffer.Ptr, copied);
+		let combo = control as ComboBox;
+		if (combo != null)
+		{
+			// WM_CHAR can leave an unpaired unit in the native edit until the next message.
+			// Keep its UTF-16 position in the UTF-8 view without changing the native buffer.
+			for (int i < copied)
+			{
+				if (!units[i].IsSurrogate)
+					continue;
+				if (i + 1 < copied && char16.IsSurrogatePair(units[i], units[i + 1]))
+					i++;
+				else
+					units[i] = '\u{FFFD}';
+			}
+		}
+		let text = scope String(units);
+		if (combo != null)
+		{
+			SyncComboSelection(combo, text);
+			combo.NotifyEdit(text);
+			return;
+		}
 		if (let editor = control as TextBoxBase)
 			SynchronizeNativeSelection(editor, text);
 		control.NotifyText(text, forceNotification);
 	}
 
-	private void ApplyCharacter(Control control, char32 character, int32* lParam)
+	private void ApplyCharacter(Control control, char32 character, int32* lParam, void* source)
 	{
 		let window = control.GetHandle();
 		let snapshot = control.HandleGeneration;
@@ -111,12 +133,13 @@ extension Win32Backend
 		{
 			if (control.GetHandle() != window || !control.IsCurrentHandle(snapshot))
 				break;
-			DefaultCharacter(control, window, *cursor, lParam);
+			DefaultCharacter(control, source ?? window, *cursor, lParam);
 		}
 		mInsertingText = false;
 		let changed = mInsertedTextChanged;
 		mInsertedTextChanged = false;
-		if (control.GetHandle() == window && control.IsCurrentHandle(snapshot) && control is TextBoxBase)
+		if (control.GetHandle() == window && control.IsCurrentHandle(snapshot) &&
+			(control is TextBoxBase || (changed && control is ComboBox)))
 			NotifyNativeText(control, changed);
 	}
 
@@ -128,10 +151,15 @@ extension Win32Backend
 			Win32.DefSubclassProc(window, Win32.WM_CHAR, (uint32*)(void*)(uint)character, lParam);
 	}
 
-	private bool HandleCharacter(Control control, char16 character, int32* lParam)
+	private bool HandleCharacter(Control control, char16 character, int32* lParam, void* source = null)
 	{
 		if (mSuppressChars)
 			return true;
+		if (control is ComboBox)
+		{
+			ApplyCharacter(control, character, lParam, source);
+			return true;
+		}
 		// Wait for the complete character so handlers can reject the entire surrogate pair.
 		if (character >= '\u{D800}' && character <= '\u{DBFF}')
 		{
@@ -146,10 +174,10 @@ extension Win32Backend
 		if (character >= '\u{DC00}' && character <= '\u{DFFF}' && high != 0 && pending == control)
 		{
 			let scalar = (char32)(0x10000 + ((uint32)(high - '\u{D800}') << 10) + (uint32)(character - '\u{DC00}'));
-			ApplyCharacter(control, scalar, lParam);
+			ApplyCharacter(control, scalar, lParam, source);
 			return true;
 		}
-		ApplyCharacter(control, character, lParam);
+		ApplyCharacter(control, character, lParam, source);
 		return true;
 	}
 }

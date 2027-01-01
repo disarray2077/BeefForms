@@ -1,4 +1,5 @@
 using System;
+using System.Windows;
 using System.Windows.Forms;
 using SDL2;
 
@@ -9,12 +10,39 @@ namespace BeefForms.Backends;
 
 extension SDLWindowSession
 {
-	internal void ApplyExtractedDraft(TextBoxBase editor, StringView original, StringView draft)
+	private TextEditor PrepareExtractedEditor(Point point)
 	{
+		if (HitTestPopup(point) != null)
+			return null;
+		let target = HitTest(mForm, point.x, point.y);
+		let host = target as ITextEditorHost;
+		if (host == null)
+			return null;
+
+		let local = target.RootToLocalPoint(point);
+		let size = (target as ComboBox)?.EditSize ?? target.Size;
+		if (local.x >= size.width || local.y >= size.height)
+			return null;
+
+		// A list-only field can dismiss its popup even though it has no active editor.
+		let handle = target.HandleGeneration;
+		let popup = OpenPopup;
+		if ((popup == target && !DismissPopup(popup)) || !target.IsCurrentHandle(handle))
+			return null;
+
+		return host.Editor;
+	}
+
+	internal void ApplyExtractedDraft(Control target, StringView original, StringView draft)
+	{
+		let editor = (target as ITextEditorHost)?.Editor;
+		if (editor == null)
+			return;
+
 		let window = mWindowGeneration;
-		let handle = editor.HandleGeneration;
-		if (!IsCurrentControl(editor, window, handle) || editor.ReadOnly ||
-			!editor.IsEffectivelyEnabled || !editor.IsEffectivelyVisible || editor.Text != original)
+		let handle = target.HandleGeneration;
+		if (!IsCurrentControl(target, window, handle) || editor.ReadOnly ||
+			!target.IsEffectivelyEnabled || !target.IsEffectivelyVisible || editor.Text != original)
 			return;
 
 		let text = scope String();
@@ -54,7 +82,7 @@ extension SDLWindowSession
 		if (newEnd == start)
 		{
 			let press = scope KeyPressEventArgs('\b');
-			editor.DispatchInput(.KeyPress, press);
+			target.DispatchInput(.KeyPress, press);
 			if (press.Handled)
 				return;
 			if (press.KeyChar != '\b')
@@ -62,17 +90,15 @@ extension SDLWindowSession
 		}
 		else
 		{
-			editor.FilterTextInput(.(text, start, newEnd - start), accepted);
+			target.FilterTextInput(.(text, start, newEnd - start), accepted);
 			if (accepted.IsEmpty)
 				return;
 		}
 
-		if (!IsCurrentControl(editor, window, handle) || editor.ReadOnly ||
-			!editor.IsEffectivelyEnabled || !editor.IsEffectivelyVisible || editor.Text != original)
+		if (!IsCurrentControl(target, window, handle) || editor.ReadOnly ||
+			!target.IsEffectivelyEnabled || !target.IsEffectivelyVisible || editor.Text != original)
 			return;
-		editor.SetCaret(start, false);
-		editor.SetCaret(oldEnd, true);
-		editor.ReplaceSelection(accepted);
+		editor.ReplaceRange(start, oldEnd, accepted);
 	}
 
 #if BF_PLATFORM_WASM
@@ -112,18 +138,23 @@ extension SDLWindowSession
 			let window = session.mWindowGeneration;
 			if (!session.IsCurrentWindow(window))
 				return;
+
 			SDL.GetWindowSize(session.mWindow, var width, var height);
-			let editor = session.HitTest(session.mForm, (int)(x * width), (int)(y * height)) as TextBoxBase;
+			let point = Point((int32)(x * width), (int32)(y * height));
+			let editor = session.PrepareExtractedEditor(point);
 			if (editor == null || editor.ReadOnly)
 				return;
-			let handle = editor.HandleGeneration;
-			session.Focus(editor);
-			if (!session.IsCurrentControl(editor, window, handle) || editor.ReadOnly ||
-				!editor.IsEffectivelyVisible || !editor.IsEffectivelyEnabled)
+
+			let target = editor.Owner;
+			let handle = target.HandleGeneration;
+			session.Focus(target);
+			if (!session.IsCurrentControl(target, window, handle) || editor.ReadOnly ||
+				!target.IsEffectivelyVisible || !target.IsEffectivelyEnabled)
 				return;
+
 			session.ReleaseCapture();
-			session.mPressed = null;
-			session.mExtractedEditor = editor;
+			session.EndPress();
+			session.mExtractedEditor = target;
 			session.mExtractedHandle = handle;
 			session.mExtractedOriginal.Set(editor.Text);
 			BeefForms_OpenTextEditor(editor.Text.ToScopeCStr!(), editor.Multiline ? 1 : 0,
