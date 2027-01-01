@@ -44,10 +44,11 @@ extension TabControl
 		}
 	}
 
-	internal void HeaderMouseDown(MouseEventArgs args)
+	protected internal override void OnBeforeMouseDown_SDL(MouseEventArgs args)
 	{
 		if (args.Button != .Left)
 			return;
+
 		if (HeadersOverflow && args.X >= ClientSize.width - HeaderButtonsWidth && args.Y < DisplayRectangle.Y)
 		{
 			let extent = GetTabRect(TabCount - 1).Right + HeaderOffset;

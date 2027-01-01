@@ -89,7 +89,7 @@ extension SDLWindowSession
 			previous?.NotifyFocus(false);
 		if (!mWindowGeneration.IsCurrent(snapshot) || !mFocusGeneration.IsCurrent(transition))
 			return;
-		if (control != null && !IsCurrentControl(control, snapshot))
+		if (control != null && (!IsCurrentControl(control, snapshot) || !control.CanSelect))
 			return;
 		mFocused = control;
 		RequestRedraw();
@@ -248,30 +248,34 @@ extension SDLWindowSession
 			let target = mCaptured ?? mHovered;
 			if (target == null)
 				break;
+
 			let handleSnapshot = target.HandleGeneration;
 			let point = target.RootToLocalPoint(.(input.button.x, input.button.y));
+
 			let args = scope MouseEventArgs(MouseButton(input.button.button), input.button.clicks, point.x, point.y);
-			target.DispatchInput(.MouseDown, args);
-			if (!IsCurrentControl(target, snapshot, handleSnapshot))
+			if (args.Button == .Left && target != mForm && target.CanSelect)
+			{
+				Focus(target);
+				if (!IsCurrentInputTarget(target, snapshot, handleSnapshot))
+					break;
+			}
+
+			target.OnBeforeMouseDown_SDL(args);
+			if (!IsCurrentInputTarget(target, snapshot, handleSnapshot))
 				break;
-			if (!target.IsEffectivelyVisible || !target.IsEffectivelyEnabled)
+
+			target.DispatchInput(.MouseDown, args);
+			if (!IsCurrentInputTarget(target, snapshot, handleSnapshot))
 				break;
 			if (args.Clicks >= 2 && !args.Handled)
 				target.DispatchInput(.MouseDoubleClick, args);
 			if (!IsCurrentControl(target, snapshot, handleSnapshot))
 				break;
+
 			if (args.Button == .Left && !args.Handled)
 			{
-				if (let tabs = target as TabControl)
-					tabs.HeaderMouseDown(args);
-				if (!IsCurrentControl(target, snapshot, handleSnapshot))
-					break;
 				mPressed = target;
 				RequestRedraw();
-				if (target != mForm && target.CanSelect)
-					Focus(target);
-				if (!IsCurrentControl(target, snapshot, handleSnapshot))
-					break;
 				if (mCaptured == null)
 				{
 					mBackend.SetCapture(target, true);

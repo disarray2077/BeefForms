@@ -389,4 +389,7 @@ internal class SDLWindowSession : RefCounted
 
 	private bool IsCurrentControl(Control control, Generation snapshot, Generation handleSnapshot)
 		=> IsCurrentWindow(snapshot) && control != null && control.IsCurrentHandle(handleSnapshot);
+
+	private bool IsCurrentInputTarget(Control control, Generation snapshot, Generation handleSnapshot)
+		=> IsCurrentWindow(snapshot) && control != null && control.IsCurrentInputTarget(handleSnapshot);
 }

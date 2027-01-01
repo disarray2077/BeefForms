@@ -71,6 +71,70 @@ class TabControlTests
 #endif
 
 	[Test]
+	public static void SDLHeaderClickFocusesAndSelectsBeforeMouseDown()
+	{
+		VerifyHeaderClickOrder(.SDL2OpenGL);
+	}
+
+#if BF_PLATFORM_WINDOWS
+	[Test]
+	public static void NativeHeaderClickFocusesAndSelectsBeforeMouseDown()
+	{
+		VerifyHeaderClickOrder(.Win32);
+	}
+#endif
+
+	private static void VerifyHeaderClickOrder(ApplicationBackend backend)
+	{
+		Application.UseBackend(backend);
+		let form = scope Form();
+		form.ClientSize = .(320, 220);
+		let editor = new TextBox();
+		let tabs = new TabControl();
+		tabs.Location = .(0, 40);
+		tabs.TabPages.Add("First");
+		tabs.TabPages.Add("Second");
+		form.Controls.Add(editor);
+		form.Controls.Add(tabs);
+		form.Show();
+		if (let sdl = Application.Backend as SDLBackend)
+			SDLTestInput.Activate(sdl);
+		Test.Assert(editor.Focus() && editor.Focused);
+
+		let events = scope String();
+		editor.LostFocus.Add(new (sender, args) => events.Append("LostFocus "));
+		tabs.GotFocus.Add(new (sender, args) => events.Append("GotFocus "));
+		tabs.Deselecting.Add(new (sender, args) => events.Append("Deselecting "));
+		tabs.Deselected.Add(new (sender, args) => events.Append("Deselected "));
+		tabs.Selecting.Add(new (sender, args) => events.Append("Selecting "));
+		tabs.Selected.Add(new (sender, args) => events.Append("Selected "));
+		tabs.SelectedIndexChanged.Add(new (sender, args) => events.Append("Changed "));
+		tabs.MouseDown.Add(new (sender, args) =>
+		{
+			Test.Assert(tabs.Focused && tabs.SelectedIndex == 1);
+			events.Append("MouseDown ");
+			args.Handled = true;
+		});
+		tabs.MouseUp.Add(new (sender, args) => events.Append("MouseUp"));
+
+		ClickHeader(tabs, 1);
+		Test.Assert(events == "LostFocus GotFocus Deselecting Deselected Selecting Selected Changed MouseDown MouseUp");
+
+		events.Clear();
+		tabs.Selecting.Add(new (sender, args) => args.Cancel = true);
+		ClickHeader(tabs, 0);
+		Test.Assert(events == "Deselecting Deselected Selecting MouseDown MouseUp");
+		form.Close();
+		Application.Backend.Run(form);
+	}
+
+	private static void ClickHeader(TabControl tabs, int index)
+	{
+		let header = tabs.GetTabRect(index);
+		InputCompatibilityTests.Click(tabs, header.X + 8, header.Y + 8);
+	}
+
+	[Test]
 	public static void SDLHeaderInputAndPageOwnership()
 	{
 		Application.UseBackend(.SDL2OpenGL);

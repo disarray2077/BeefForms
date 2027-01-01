@@ -58,6 +58,29 @@ extension Win32Backend
 				Win32.FillRect(wParam, ref bounds, (void*)(Win32.COLOR_BTNFACE + 1));
 				return 1;
 			}
+
+			switch (message)
+			{
+			case Win32.WM_LBUTTONDOWN, Win32.WM_LBUTTONDBLCLK, Win32.WM_RBUTTONDOWN,
+				Win32.WM_RBUTTONDBLCLK, Win32.WM_MBUTTONDOWN, Win32.WM_MBUTTONDBLCLK:
+				let leftButton = message == Win32.WM_LBUTTONDOWN || message == Win32.WM_LBUTTONDBLCLK;
+				if (leftButton && !backend.IsFocused(control))
+					backend.FocusControl(control);
+				if (!control.IsCurrentInputTarget(snapshot))
+					return 0;
+
+				// The native tab procedure sends TCN_SELCHANGE synchronously. MouseDown
+				// must see the selection after any cancellation has been applied.
+				if (leftButton && control is TabControl)
+				{
+					let result = Win32.DefSubclassProc(window, message, wParam, lParam);
+					if (control.IsCurrentInputTarget(snapshot))
+						backend.DispatchNativeInput(control, message, wParam, lParam);
+					return result;
+				}
+			default:
+			}
+
 			if (backend.DispatchNativeInput(control, message, wParam, lParam))
 				return 0;
 			if (control.GetHandle() != window || !control.HandleGeneration.IsCurrent(snapshot))
@@ -251,8 +274,6 @@ extension Win32Backend
 				return true;
 			if (args.Handled)
 				return true;
-			if ((kind == .MouseDown || doubleClick) && !(control is Form) && control.CanSelect)
-				FocusControl(control);
 		default:
 		}
 		return false;

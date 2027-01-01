@@ -80,13 +80,14 @@ class InputCompatibilityTests
 	public static void NativeTabOrderStaysWithinEachContainer() => VerifyContainerTabOrder(.Win32);
 #endif
 
-	private static void Click(Control control, int32 x = 10, int32 y = 10)
+	public static void Click(Control control, int32 x = 10, int32 y = 10)
 	{
 		if (let backend = Application.Backend as SDLBackend)
 		{
 			SDL.Event input = .();
 			input.type = .MouseButtonDown;
 			input.button.button = 1;
+			input.button.clicks = 1;
 			input.button.x = (control is Form) ? x : control.Location.x + x;
 			input.button.y = (control is Form) ? y : control.Location.y + y;
 			SDLTestInput.PushEvent(ref input);
@@ -103,6 +104,132 @@ class InputCompatibilityTests
 		}
 #endif
 	}
+
+	private static void VerifyMouseDownFocus(ApplicationBackend backend)
+	{
+		Application.UseBackend(backend);
+		let form = scope Form();
+		form.ClientSize = .(240, 320);
+		let editor = new TextBox();
+		form.Controls.Add(editor);
+		let button = new Button();
+		let targets = scope Control[](button, new TextBox(), new CheckBox(), new RadioButton(),
+			new Control(), new Panel(), new Label());
+		int32 y = 36;
+		for (let target in targets)
+		{
+			target.Location = .(0, y);
+			target.Size = .(140, 26);
+			form.Controls.Add(target);
+			y += 34;
+		}
+		form.Show();
+		if (let sdl = Application.Backend as SDLBackend)
+			SDLTestInput.Activate(sdl);
+
+		let events = scope String();
+		for (let target in targets)
+		{
+			Test.Assert(editor.Focus());
+			events.Clear();
+			target.GotFocus.Add(new (sender, args) => events.Append("GotFocus "));
+			target.MouseDown.Add(new (sender, args) =>
+			{
+				Test.Assert(target.Focused == target.CanSelect);
+				Test.Assert(editor.Focused == !target.CanSelect);
+				events.Append("MouseDown");
+				args.Handled = true;
+			});
+			Click(target);
+			Test.Assert(events == (target.CanSelect ? "GotFocus MouseDown" : "MouseDown"));
+		}
+
+		events.Clear();
+		button.GotFocus.Add(new (sender, args) => button.Enabled = false);
+		Click(button);
+		Test.Assert(events == "GotFocus ");
+		form.Close();
+		Application.Backend.Run(form);
+	}
+
+	[Test]
+	public static void SDLFocusPrecedesHandledMouseDown()
+	{
+		VerifyMouseDownFocus(.SDL2OpenGL);
+	}
+
+	[Test]
+	public static void SDLRightAndMiddleMouseDownPreserveFocus()
+	{
+		Application.UseBackend(.SDL2OpenGL);
+		let form = scope Form();
+		form.ClientSize = .(240, 120);
+		let editor = new TextBox();
+		form.Controls.Add(editor);
+		let button = new Button();
+		button.Location = .(0, 40);
+		button.Size = .(120, 26);
+		form.Controls.Add(button);
+		form.Show();
+		let backend = (SDLBackend)Application.Backend;
+		SDLTestInput.Activate(backend);
+		Test.Assert(editor.Focus());
+
+		MouseButtons buttons = .None;
+		button.MouseDown.Add(new [&] (sender, args) =>
+		{
+			Test.Assert(editor.Focused && !button.Focused);
+			buttons |= args.Button;
+		});
+		SDLTestInput.MouseButton(backend, form, .MouseButtonDown, 10, 50, button: 3);
+		SDLTestInput.MouseButton(backend, form, .MouseButtonDown, 10, 50, button: 2);
+		Test.Assert(buttons == (.Right | .Middle) && editor.Focused);
+		form.Close();
+		backend.Run(form);
+	}
+
+#if BF_PLATFORM_WINDOWS
+	[Test]
+	public static void NativeRightAndMiddleMouseDownPreserveFocus()
+	{
+		Application.UseBackend(.Win32);
+		let form = scope Form();
+		let editor = new TextBox();
+		form.Controls.Add(editor);
+		let button = new Button();
+		button.Location = .(0, 40);
+		form.Controls.Add(button);
+		form.Show();
+		Test.Assert(editor.Focus());
+
+		let buttons = scope String();
+		button.MouseDown.Add(new (sender, args) =>
+		{
+			Test.Assert(editor.Focused);
+			if (args.Button == .Right)
+				buttons.Append('R');
+			else if (args.Button == .Middle)
+				buttons.Append('M');
+		});
+		SendNativeMouseDown(button, Win32.WM_RBUTTONDOWN, 2);
+		SendNativeMouseDown(button, Win32.WM_MBUTTONDOWN, 16);
+		Test.Assert(buttons == "RM");
+		Test.Assert(editor.Focused);
+		form.Close();
+		Application.Backend.Run(form);
+	}
+
+	private static void SendNativeMouseDown(Control target, uint32 message, uint buttonState)
+	{
+		Win32.SendMessage(target.Handle, message, (uint*)(void*)buttonState, (int*)(void*)0x000A000A);
+	}
+
+	[Test]
+	public static void NativeFocusPrecedesHandledMouseDown()
+	{
+		VerifyMouseDownFocus(.Win32);
+	}
+#endif
 
 	private static void VerifyBackgroundClickFocus(ApplicationBackend backend)
 	{

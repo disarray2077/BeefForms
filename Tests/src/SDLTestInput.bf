@@ -34,6 +34,18 @@ static class SDLTestInput
 		}
 	}
 
+	public static void MouseButton(SDLBackend backend, Form form, SDL.EventType type, int32 x, int32 y, uint8 button = 1, uint8 clicks = 1)
+	{
+		SDL.Event input = .();
+		input.type = type;
+		input.button.button = button;
+		input.button.clicks = clicks;
+		input.button.x = x;
+		input.button.y = y;
+		SetWindow(ref input, form);
+		backend.[Friend]ProcessEvent(ref input);
+	}
+
 	public static void PushEvent(ref SDL.Event input, Form form = null)
 	{
 		let backend = (SDLBackend)Application.Backend;

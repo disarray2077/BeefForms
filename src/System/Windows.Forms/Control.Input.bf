@@ -42,6 +42,9 @@ extension Control
 	public bool Focus()
 		=> IsHandleCreated && CanSelect && Application.Backend.FocusControl(this);
 
+	internal bool IsCurrentInputTarget(Generation handle)
+		=> IsCurrentHandle(handle) && IsEffectivelyVisible && IsEffectivelyEnabled;
+
 	public ref Event<MouseEventHandler> MouseDown { get; set; } ~ _.Dispose();
 	public ref Event<MouseEventHandler> MouseUp { get; set; } ~ _.Dispose();
 	public ref Event<MouseEventHandler> MouseMove { get; set; } ~ _.Dispose();
