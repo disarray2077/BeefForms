@@ -32,10 +32,10 @@ extension Control
 		get => mPadding;
 		set
 		{
-			let padding = value.NonNegative;
-			if (mPadding == padding)
+			// WinForms compares Padding before clamping and Margin after clamping.
+			if (mPadding == value)
 				return;
-			mPadding = padding;
+			mPadding = value.NonNegative;
 			PerformLayout();
 			UpdateAutoSize();
 			UpdateBackend(.Appearance);

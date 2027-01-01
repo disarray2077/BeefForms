@@ -17,6 +17,35 @@ class SpacingTests
 		Test.Assert(control.Padding == Padding(0, 2, 0, 4) && control.Margin == control.Padding);
 	}
 
+	[Test]
+	public static void NegativePaddingRaisesPaddingChangedEvenWhenClampedToCurrentValue()
+	{
+		let tabs = scope TabControl();
+		Control control = tabs;
+		int changes = 0;
+		control.PaddingChanged.Add(new [&] (sender, args) => changes++);
+
+		control.Padding = .(-5);
+		Test.Assert(changes == 1 && control.Padding == .Empty);
+		control.Padding = .(-5);
+		Test.Assert(changes == 2 && control.Padding == .Empty);
+		control.Padding = .Empty;
+		Test.Assert(changes == 2 && tabs.Padding == .(6, 3));
+	}
+
+	[Test]
+	public static void NegativeMarginRaisesMarginChangedOnlyWhenClampedValueChanges()
+	{
+		let control = scope Control();
+		int changes = 0;
+		control.MarginChanged.Add(new [&] (sender, args) => changes++);
+
+		control.Margin = .(-5);
+		Test.Assert(changes == 1 && control.Margin == .Empty);
+		control.Margin = .(-5);
+		Test.Assert(changes == 1 && control.Margin == .Empty);
+	}
+
 	private static void VerifyLabelPadding(ApplicationBackend backend)
 	{
 		Application.UseBackend(backend);

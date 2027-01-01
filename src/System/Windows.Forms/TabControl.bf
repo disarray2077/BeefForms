@@ -158,6 +158,8 @@ public class TabControl : Control
 	private Point mTabPadding = .(6, 3);
 	private Generation mSelectionGeneration;
 	public int TabCount => mPages.Count;
+
+	// WinForms hides Control.Padding so tab headers can have independent horizontal and vertical padding.
 	public new Point Padding
 	{
 		get => mTabPadding;
@@ -167,6 +169,7 @@ public class TabControl : Control
 			RefreshTabs();
 		}
 	}
+
 	public ref Event<EventHandler> SelectedIndexChanged { get; set; } ~ _.Dispose();
 	public ref Event<TabControlCancelEventHandler> Selecting { get; set; } ~ _.Dispose();
 	public ref Event<TabControlCancelEventHandler> Deselecting { get; set; } ~ _.Dispose();
